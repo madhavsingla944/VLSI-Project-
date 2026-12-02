@@ -1,0 +1,1152 @@
+% =====================================================================
+%  VLSI Design Course Project -- Part I : 4-bit Carry Look-Ahead Adder
+%  Compile with:  pdflatex report.tex   (run twice for references)
+%  Figures are stored in Part1_CLA/Results/{ngspice,magic}/
+%  A missing figure does not stop compilation: a grey box is printed instead.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+% ---------------- personal details (edit here) -----------------------
+\newcommand{\myname}{Madhav Singla}
+\newcommand{\myroll}{2025102050}
+\newcommand{\myemail}{madhav.singla@students.iiit.ac.in}
+% ---------------------------------------------------------------------
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=3pt}
+\renewcommand{\arraystretch}{1.18}
+
+\lstdefinestyle{spice}{
+  basicstyle=\ttfamily\scriptsize,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray!60},
+  backgroundcolor=\color{gray!6},
+  columns=fullflexible, breaklines=true, keepspaces=true,
+  commentstyle=\color{green!40!black}, morecomment=[l]{*},
+  numbers=none, xleftmargin=2pt, xrightmargin=2pt
+}
+\lstset{style=spice}
+
+% Figures are referenced relative to the project root so the same paths work
+% locally and on Overleaf when the Results folder is uploaded.
+% Example: \fig{0.8\textwidth}{ngspice/p1_q6_cla.png}
+\newcommand{\fig}[2]{%
+  \IfFileExists{Part1_CLA/Results/#2}{\includegraphics[width=#1]{Part1_CLA/Results/#2}}{%
+    \fcolorbox{gray}{gray!10}{\parbox[c][3cm][c]{#1}{\centering\small
+    \textit{image not found:}\\ \texttt{\detokenize{Part1_CLA/Results/#2}}}}}}
+
+\newcommand{\lam}{\lambda}
+\newcommand{\um}{\,\mu\text{m}}
+\newcommand{\ps}{\,\text{ps}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small VLSI Design Project -- Part I}
+\rhead{\small \myname\ (\myroll)}
+\cfoot{\thepage}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{2.5cm}
+{\LARGE\bfseries 4-bit Carry Look-Ahead Adder\par}
+\vspace{0.4cm}
+{\large Transistor-level design, NGSPICE simulation and MAGIC layout\par}
+\vspace{0.3cm}
+{\large VLSI Design Course Project -- Part I\par}
+\vspace{2cm}
+{\Large \myname\par}
+\vspace{0.2cm}
+{\large Roll number: \myroll\par}
+\vspace{0.2cm}
+{\large \texttt{\myemail}\par}
+\vspace{0.2cm}
+{\large IIIT Hyderabad\par}
+\vspace{2cm}
+
+\begin{minipage}{0.85\textwidth}
+\small
+\textbf{Abstract.}
+4-bit carry look-ahead (CLA) adder was designed in the 180\,nm CMOS
+technology. The adder is placed between a
+bank of input D flip-flops and a bank of output D flip-flops, so a new sum
+is ready one clock cycle after the inputs are applied. All gates use static
+complementary CMOS logic, and the flip-flops use the True Single-Phase
+Clock (TSPC) topology. The combinational part has three blocks: a
+propagate/generate (PG) block, a carry look-ahead block and a sum block.
+Every gate and every block was simulated in NGSPICE, laid out in MAGIC,
+extracted and simulated again and then compared with pre-simulation 
+results. 
+\end{minipage}
+
+\vfill
+
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Introduction}
+
+In a ripple-carry adder, the carry of bit $i$ has to wait for the carry of bit
+$i-1$. The carry ``ripples'' through all the bits, so the delay grows with
+the number of bits.
+
+A carry look-ahead adder removes this waiting. For every bit we first make two
+signals that depend only on the inputs of that bit:
+\begin{align}
+  p_i &= a_i \oplus b_i \qquad \text{(propagate)}\\
+  g_i &= a_i \cdot b_i \qquad\; \text{(generate)}
+\end{align}
+$g_i=1$ means bit $i$ makes a carry by itself. $p_i=1$ means bit $i$ passes an
+incoming carry to the next bit. The carry rule $c_{i+1}=g_i+p_i c_i$ is then
+expanded, so that every carry depends only on $p$, $g$ and $c_0$:
+\begin{align}
+  c_1 &= g_0 + p_0 c_0\\
+  c_2 &= g_1 + p_1 g_0 + p_1 p_0 c_0\\
+  c_3 &= g_2 + p_2 g_1 + p_2 p_1 g_0 + p_2 p_1 p_0 c_0\\
+  c_4 &= g_3 + p_3 g_2 + p_3 p_2 g_1 + p_3 p_2 p_1 g_0 + p_3 p_2 p_1 p_0 c_0
+\end{align}
+All four carries are computed at the same time, in parallel. Finally
+\begin{equation}
+  s_i = p_i \oplus c_i, \qquad i=0,1,2,3,
+\end{equation}
+and $c_4$ is the carry out.
+
+% =====================================================================
+\section{Proposed Structure (Q1)}
+
+The design is a three-stage structure (Fig.~\ref{fig:arch}):
+\begin{enumerate}
+  \item \textbf{Input registers:} nine positive-edge D flip-flops store
+        $a_3..a_0$, $b_3..b_0$ and $c_0$.
+  \item \textbf{CLA logic:} the PG block, the carry look-ahead block and the
+        sum block.
+  \item \textbf{Output registers:} five D flip-flops store $s_3..s_0$ and $c_4$.
+\end{enumerate}
+The inputs are given before a rising clock edge. On that edge the input
+flip-flops capture them. The logic computes the result, and on the
+\emph{next} rising edge the output flip-flops capture the sum. So the result
+appears one clock period later, as required in Fig.~1(iii) of the problem
+statement. For correct operation the clock period must satisfy
+\begin{equation}
+  T_{clk} \;\ge\; t_{cq} + t_{pd,logic} + t_{setup}.
+  \label{eq:tclk}
+\end{equation}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  blk/.style={draw,thick,rounded corners=2pt,minimum height=1.25cm,minimum width=2.0cm,align=center,font=\small},
+  ff/.style={draw,thick,fill=blue!6,minimum height=2.6cm,minimum width=1.3cm,align=center,font=\small},
+  >={Stealth[length=2mm]}]
+  \node[ff] (fin) {D-FF\\$\times 9$};
+  \node[blk,fill=orange!10,right=1.1cm of fin] (pg) {PG block\\$p_i=a_i\oplus b_i$\\$g_i=a_ib_i$};
+  \node[blk,fill=green!10,right=1.0cm of pg] (cla) {Carry\\look-ahead\\$c_1..c_4$};
+  \node[blk,fill=red!8,right=1.0cm of cla] (sum) {Sum block\\$s_i=p_i\oplus c_i$};
+  \node[ff,right=1.1cm of sum] (fout) {D-FF\\$\times 5$};
+  \draw[->] ([yshift=0.8cm]fin.west)+(-1.0,0) node[left,font=\small]{$A$} -- ([yshift=0.8cm]fin.west);
+  \draw[->] ([yshift=0cm]fin.west)+(-1.0,0) node[left,font=\small]{$B$} -- (fin.west);
+  \draw[->] ([yshift=-0.8cm]fin.west)+(-1.0,0) node[left,font=\small]{$c_0$} -- ([yshift=-0.8cm]fin.west);
+  \draw[->] (fin.east) -- node[above,font=\scriptsize]{$a,b$} (pg.west);
+  \draw[->] (pg.east) -- node[above,font=\scriptsize]{$p,g$} (cla.west);
+  \draw[->] (cla.east) -- node[above,font=\scriptsize]{$c_0..c_3$} (sum.west);
+  \draw[->] ([yshift=-0.8cm]fin.east) -- ++(0.45,0) |- ([yshift=-0.45cm]cla.south) -- (cla.south);
+  \node[font=\scriptsize] at ([yshift=-0.95cm]pg.south) {$c_0$};
+  \draw[->] (pg.north) -- ++(0,0.5) -| node[pos=0.25,above,font=\scriptsize]{$p_i$} (sum.north);
+  \draw[->] (sum.east) -- node[above,font=\scriptsize]{$s_i$} (fout.west);
+  \draw[->] (cla.south) ++(0.6,0) -- ++(0,-0.75) -| node[pos=0.25,below,font=\scriptsize]{$c_4$} ([yshift=-0.9cm]fout.west) ;
+  \draw[->] ([yshift=0.4cm]fout.east) -- ++(0.8,0) node[right,font=\small]{$S$};
+  \draw[->] ([yshift=-0.4cm]fout.east) -- ++(0.8,0) node[right,font=\small]{$c_4$};
+  \draw[->] (fin.south)++(0,-0.9) node[below,font=\small]{clk} -- (fin.south);
+  \draw[->] (fout.south)++(0,-0.9) node[below,font=\small]{clk} -- (fout.south);
+\end{tikzpicture}
+\caption{Proposed three-stage structure: input flip-flops, CLA logic (PG, carry look-ahead, sum) and output flip-flops.}
+\label{fig:arch}
+\end{figure}
+
+Every sum output also drives a minimum inverter ($W_p/W_n=20\lam/10\lam$,
+$L=2\lam$), as asked in the problem. The D input of the output flip-flop is
+this kind of load, and in all block-level simulations an explicit
+$20\lam/10\lam$ inverter is connected to each output.
+
+% =====================================================================
+\section{Design Details: Topology and MOSFET Sizing (Q2)}
+
+\subsection{Technology and reference inverter}
+\begin{itemize}
+  \item Minimum feature size: $\lam = 0.09\um$. All channel lengths are
+        $L_n = L_p = 2\lam = 0.18\um$.
+  \item Reference (minimum) inverter: $W_P/W_N = 20\lam/10\lam = 1.8\um/0.9\um$.
+        The PMOS is made twice as wide because holes move about two times more
+        slowly than electrons, so a $2\times$ wider PMOS gives about the same
+        pull-up strength as the NMOS pull-down.
+  \item Source/drain diffusion is $5\lam$ long, so in the netlists
+        $AS=AD=5\lam\cdot W$ and $PS=PD=10\lam+2W$.
+\end{itemize}
+
+\subsection{Sizing rule (simple explanation)}
+Transistors in \emph{series} add their resistances. If $n$ transistors are in
+series, each one is made $n$ times wider. Then the total resistance of the
+stack is the same as one transistor of the reference inverter, and the worst
+case rise/fall time stays close to the inverter. Transistors in
+\emph{parallel} keep the reference width, because in the worst case only one
+of them is on.
+\begin{itemize}
+  \item \textbf{NAND} ($n$ inputs): NMOS in series $\Rightarrow W_N = n\times 0.9\um$;
+        PMOS in parallel $\Rightarrow W_P = 1.8\um$.
+  \item \textbf{NOR} ($n$ inputs): PMOS in series $\Rightarrow W_P = n\times 1.8\um$;
+        NMOS in parallel $\Rightarrow W_N = 0.9\um$.
+  \item \textbf{AND} = NAND + inverter, \textbf{OR} = NOR + inverter. The output
+        inverter is the reference inverter ($1.8/0.9\um$).
+  \item \textbf{XOR}: two transistors in series in every path
+        $\Rightarrow W_N = 2\times0.9 = 1.8\um$, $W_P = 2\times1.8 = 3.6\um$.
+\end{itemize}
+
+\subsection{Widths of every gate}
+
+\begin{table}[H]
+\centering
+\caption{Transistor widths ($L = 0.18\um$ for all devices).}
+\label{tab:widths}
+\begin{tabular}{llccl}
+\toprule
+Gate & First stage & $W_N$ ($\mu$m) & $W_P$ ($\mu$m) & Output stage\\
+\midrule
+NOT          & inverter & 0.9 & 1.8 & -- \\
+\midrule
+AND2 & NAND2 & 1.8 & 1.8 & inverter 1.8/0.9 \\
+AND3 & NAND3 & 2.7 & 1.8 & inverter 1.8/0.9 \\
+AND4 & NAND4 & 3.6 & 1.8 & inverter 1.8/0.9 \\
+AND5 & NAND5 & 4.5 & 1.8 & inverter 1.8/0.9 \\
+\midrule
+OR2 & NOR2 & 0.9 & 3.6 & inverter 1.8/0.9 \\
+OR3 & NOR3 & 0.9 & 5.4 & inverter 1.8/0.9 \\
+OR4 & NOR4 & 0.9 & 7.2 & inverter 1.8/0.9 \\
+OR5 & NOR5 & 0.9 & 9.0 & inverter 1.8/0.9 \\
+\midrule
+XOR (2-input) & static CMOS, 8 T & 1.8 & 3.6 & -- \\
+D flip-flop & TSPC, 11 T & 0.9 & 1.8 & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Gate topologies}
+
+\paragraph{NOT.} One PMOS from $V_{DD}$ and one NMOS from ground; the gates are
+tied to the input and the drains form the output.
+
+\paragraph{AND / OR.} Complementary CMOS NAND/NOR followed by an inverter.
+The NAND has parallel PMOS and series NMOS; the NOR has series PMOS and
+parallel NMOS. The inverter gives the non-inverted output and also restores a
+strong output drive.
+
+\paragraph{XOR.} An 8-transistor static CMOS XOR. It needs the true and the
+complement of both inputs ($a,\bar a,b,\bar b$), so two inverters are placed in
+front of every XOR. The pull-down has two branches, $a\cdot b$ and
+$\bar a\cdot\bar b$ (output low when the inputs are equal). The pull-up has the
+two complementary series branches $a,\bar b$ and $\bar a,b$.
+
+\paragraph{D flip-flop (TSPC).} A positive-edge True Single-Phase Clock
+flip-flop with 11 transistors and only one clock signal (no $\overline{clk}$
+needed):
+\begin{itemize}
+  \item \emph{Stage 1} (M1--M3): while clk $=0$, node $x$ follows $\overline{D}$.
+        When clk $=1$ the PMOS M2 turns off, so $x$ can no longer go high.
+  \item \emph{Stage 2} (M4--M6): while clk $=0$, $y$ is precharged to $1$. When
+        clk rises, $y$ is evaluated from $x$ and keeps the value sampled at the
+        edge.
+  \item \emph{Stage 3} (M7--M9) gives $\overline{Q}$ and the output inverter
+        (M10--M11) gives $Q$ with a strong drive.
+\end{itemize}
+Data is accepted only at the rising edge, so the circuit works as a
+positive-edge D flip-flop.
+
+\subsection{Adder blocks}
+\begin{itemize}
+  \item \textbf{PG block:} for each bit one AND2 ($g_i$), two inverters
+        ($\bar a_i$, $\bar b_i$) and one XOR ($p_i$).
+  \item \textbf{Carry look-ahead block:} the product terms use AND2--AND5 and the
+        sums use OR2--OR5, exactly as in the carry equations (14 gates).
+  \item \textbf{Sum block:} for each bit two inverters ($\bar p_i$, $\bar c_i$) and
+        one XOR ($s_i=p_i\oplus c_i$).
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Transistor count of each block.}
+\label{tab:count}
+\begin{tabular}{l p{7cm} l r}
+\toprule
+Block & Gates & Per unit & Transistors\\
+\midrule
+PG block & $4\times$(AND2 + 2 INV + XOR) & $6+4+8=18$ & 72\\
+Carry look-ahead & 4 AND2, 3 AND3, 2 AND4, AND5, OR2, OR3, OR4, OR5 & -- & 116\\
+Sum block & $4\times$(2 INV + XOR) & $4+8=12$ & 48\\
+D flip-flops & $9$ input $+ 5$ output & 11 & 154\\
+\midrule
+\multicolumn{3}{l}{\textbf{Total (complete circuit)}} & \textbf{390}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+% From Section 4 onward the report follows the order of the design flow:
+%   4 theory + NGSPICE plots     5 pre-layout tables     6 MAGIC layouts
+%   7 post-layout plots          8 pre/post comparison   9 summary
+% =====================================================================
+\newcommand{\onefig}[4]{%
+  \begin{figure}[H]
+  \centering
+  \fig{#1}{#2}
+  \caption{#3}\label{#4}
+  \end{figure}}
+
+\section{Gates and Blocks: Theory and NGSPICE Simulation}
+\label{sec:ngspice}
+
+In this section every gate and every block of the adder is described one by
+one, in the order in which they are used to build the circuit: NOT,
+AND2--AND5, OR2--OR5, XOR, D flip-flop, PG block, carry look-ahead block, sum
+block and finally the complete circuit. For each item a short theory is
+given, followed by its pre-layout NGSPICE waveform. The numerical results of
+these simulations are collected in Section~\ref{sec:pre}, the MAGIC layouts
+are shown in Section~\ref{sec:layout}, the post-layout waveforms in
+Section~\ref{sec:post}, and the pre-layout and post-layout values are
+compared in Section~\ref{sec:compare}.
+
+\paragraph{Simulation set-up.} All simulations use the TSMC 180\,nm model
+file with $V_{DD}=1.8$\,V. Each gate was simulated with pulse sources of
+different periods, so that all input combinations appear. The output of every
+gate drives a reference inverter ($20\lam/10\lam$), which is the load asked in
+the problem statement.
+
+% ---------------------------------------------------------------- NOT
+\subsection{NOT gate}
+The inverter is the basic cell on which all other gates are built. Its
+function is $Y=\overline{A}$. For $A=0$ the PMOS conducts and pulls the output
+up to $V_{DD}$; for $A=1$ the NMOS conducts and pulls the output down to
+ground. It uses the reference sizes $W_P/W_N=1.8/0.9\um$
+(Table~\ref{tab:widths}). Figure~\ref{fig:sim_not} shows that the output is
+always the complement of the input.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_NOT.png}{NGSPICE transient response of the NOT gate.}{fig:sim_not}
+
+% ---------------------------------------------------------------- AND
+\subsection{AND2 gate}
+The function is $Y=A\cdot B$. The gate is a NAND2 followed by the reference
+inverter. In the NAND2 the two PMOS transistors are in parallel
+($W_P=1.8\um$) and the two NMOS transistors are in series, so each NMOS is
+$2\times0.9=1.8\um$ wide. The NAND2 output goes low only when both inputs are
+high, and the inverter turns this into a non-inverting AND with a strong
+output drive.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_and2.png}{NGSPICE transient response of the AND2 gate.}{fig:sim_and2}
+
+\subsection{AND3 gate}
+The function is $Y=A\cdot B\cdot C$. The structure is the same as AND2, with
+three parallel PMOS ($1.8\um$) and three series NMOS, each
+$3\times0.9=2.7\um$ wide, followed by the reference inverter. The output is
+high only when all three inputs are high.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_and3.png}{NGSPICE transient response of the AND3 gate.}{fig:sim_and3}
+
+\subsection{AND4 gate}
+The function is $Y=A\cdot B\cdot C\cdot D$. The NAND4 has four parallel PMOS
+($1.8\um$) and four series NMOS of $4\times0.9=3.6\um$ each, followed by the
+reference inverter. The output is high only when all four inputs are high.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_and4.png}{NGSPICE transient response of the AND4 gate.}{fig:sim_and4}
+
+\subsection{AND5 gate}
+The function is $Y=A\cdot B\cdot C\cdot D\cdot E$. The NAND5 has five parallel
+PMOS ($1.8\um$) and five series NMOS of $5\times0.9=4.5\um$ each, followed by
+the reference inverter. A taller NMOS stack means a larger gate and a longer
+delay than AND2, which is why the AND5 is used only once, for the last
+product term of $c_4$.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_and5.png}{NGSPICE transient response of the AND5 gate.}{fig:sim_and5}
+
+% ---------------------------------------------------------------- OR
+\subsection{OR2 gate}
+The function is $Y=A+B$. The gate is a NOR2 followed by the reference
+inverter. In the NOR2 the two PMOS transistors are in series, so each is
+$2\times1.8=3.6\um$ wide, and the two NMOS transistors are in parallel with
+the reference width $0.9\um$. The NOR2 output is high only when both inputs
+are low; the inverter then gives the OR function.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_or2.png}{NGSPICE transient response of the OR2 gate.}{fig:sim_or2}
+
+\subsection{OR3 gate}
+The function is $Y=A+B+C$. Three series PMOS of $3\times1.8=5.4\um$ each and
+three parallel NMOS of $0.9\um$, followed by the reference inverter. The
+output is low only when all three inputs are low.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_or3.png}{NGSPICE transient response of the OR3 gate.}{fig:sim_or3}
+
+\subsection{OR4 gate}
+The function is $Y=A+B+C+D$. Four series PMOS of $4\times1.8=7.2\um$ each and
+four parallel NMOS of $0.9\um$, followed by the reference inverter. The output
+is low only when all four inputs are low.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_or4.png}{NGSPICE transient response of the OR4 gate.}{fig:sim_or4}
+
+\subsection{OR5 gate}
+The function is $Y=A+B+C+D+E$. Five series PMOS of $5\times1.8=9.0\um$ each
+and five parallel NMOS of $0.9\um$, followed by the reference inverter. The
+wide series PMOS stack makes this the largest gate of the design, and it is
+used for the sum of five terms in $c_4$.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_or5.png}{NGSPICE transient response of the OR5 gate.}{fig:sim_or5}
+
+% ---------------------------------------------------------------- XOR
+\subsection{XOR gate}
+The function is $Y=A\oplus B=A\bar B+\bar A B$. The 8-transistor static CMOS
+gate needs $A$, $\bar A$, $B$ and $\bar B$, so two reference inverters are
+placed in front of it. The pull-down network has two branches, $A\cdot B$ and
+$\bar A\cdot\bar B$ (output low when the inputs are equal). The pull-up
+network has the complementary series branches $A,\bar B$ and $\bar A,B$. Every
+conduction path has two transistors in series, so $W_N=1.8\um$ and
+$W_P=3.6\um$. The output is high when the two inputs differ and low when they
+are the same.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_xor.png}{NGSPICE transient response of the XOR gate.}{fig:sim_xor}
+
+% ---------------------------------------------------------------- DFF
+\subsection{D flip-flop (TSPC)}
+The D flip-flop is the 11-transistor positive-edge TSPC flip-flop described in
+Section~3. It accepts $D$ only at the rising clock edge: before the edge the
+internal nodes are pre-conditioned by the clock, and at the edge the sampled
+value is passed to $Q$ and held until the next rising edge. Its functional
+waveform is shown in Fig.~\ref{fig:sim_dff}.
+
+\onefig{0.75\textwidth}{ngspice/p1_q3_dff.png}{NGSPICE transient response of the TSPC D flip-flop.}{fig:sim_dff}
+
+\subsubsection*{Timing measurement: clock-to-Q, setup and hold}
+All times are measured at the $50\%$ point ($0.9$\,V). Clock and data edges are 50\,ps.
+\begin{itemize}
+  \item $t_{cq}$: from the rising clock edge to the change of $Q$, when $D$ is
+        stable long before the edge. It is measured for $Q$ rising and $Q$
+        falling, and the larger value is used.
+  \item $t_{setup}$: the smallest time $D$ may change \emph{before} the clock
+        edge such that $Q$ still takes the new value \emph{and} $t_{cq}$ grows
+        by at most $10\%$.
+  \item $t_{hold}$: the smallest time $D$ must stay stable \emph{after} the
+        clock edge (same criterion). A negative value means $D$ may change even
+        a little before the edge.
+\end{itemize}
+Four copies of the flip-flop are simulated together: $D$ rising and $D$
+falling for setup, capture~1 and capture~0 for hold. The first clock edge
+(2\,ns) loads the opposite value and the second edge (6\,ns) is measured.
+Instead of trial and error, the NGSPICE control script uses \emph{bisection}:
+it starts from a window where one end fails and the other passes, simulates
+the middle point, keeps the half that contains the boundary, and repeats 15
+times, which gives a resolution of about 0.06\,ps. The numerical results
+are given in Table~\ref{tab:pre_dff}.
+
+% ---------------------------------------------------------------- PG
+\subsection{Propagate/generate (PG) block}
+For every bit the block makes $p_i=a_i\oplus b_i$ and $g_i=a_i b_i$
+(Section~1). Each bit slice uses one AND2 for $g_i$, two inverters for
+$\bar a_i$ and $\bar b_i$, and one XOR for $p_i$, so the block has
+$4\times(6+4+8)=72$ transistors. It was tested with an \emph{exhaustive} test:
+input $k$ toggles every $2^k\times T$, so every one of the 256 input
+combinations appears once. The outputs were compared automatically with the
+equations above and there were \textbf{0 wrong outputs}.
+
+\onefig{0.95\textwidth}{ngspice/p1_q3_pg_gen.png}{NGSPICE transient response of the PG block (exhaustive test).}{fig:sim_pg}
+
+% ---------------------------------------------------------------- carry
+\subsection{Carry look-ahead block}
+The block computes $c_1,\dots,c_4$ from $p_0..p_3$, $g_0..g_3$ and $c_0$ using
+the expanded equations of Section~1. Every product term is an AND gate and
+every sum is an OR gate, which gives 14 gates: 4 AND2, 3 AND3, 2 AND4, 1 AND5,
+and OR2, OR3, OR4, OR5 (116 transistors). All four carries are computed in
+parallel, so the delay does not grow with a ripple through the bits. The block
+has 9 inputs, so the exhaustive test applies 512 vectors. The outputs were
+compared with the carry equations, with \textbf{0 wrong outputs}.
+
+\onefig{0.95\textwidth}{ngspice/p1_q3_carry_gen.png}{NGSPICE transient response of the carry look-ahead block (exhaustive test).}{fig:sim_carry}
+
+% ---------------------------------------------------------------- sum
+\subsection{Sum block}
+The block computes $s_i=p_i\oplus c_i$ for $i=0,\dots,3$. Each bit uses two
+inverters ($\bar p_i$, $\bar c_i$) and one XOR, so the block has
+$4\times(4+8)=48$ transistors. The exhaustive test applies 256 vectors and
+the outputs match $p_i\oplus c_i$, with \textbf{0 wrong outputs}.
+
+\onefig{0.95\textwidth}{ngspice/p1_q3_sum_gen.png}{NGSPICE transient response of the sum block (exhaustive test).}{fig:sim_sum}
+
+% ---------------------------------------------------------------- complete circuit
+\subsection{Complete circuit}
+The complete circuit connects 9 input flip-flops, the three blocks and 5
+output flip-flops, as in Fig.~\ref{fig:arch}. Each output flip-flop drives a
+$20\lam/10\lam$ inverter. Sixteen input vectors were applied, one per clock
+cycle, including:
+\begin{itemize}
+  \item the critical-path vector (A=1111, B=0000, $c_0$ toggling);
+  \item the largest sum, $15+15+1=31$;
+  \item zero, $0+0+0$;
+  \item several mixed cases.
+\end{itemize}
+Each vector changes at the falling clock edge, is captured by the input
+flip-flops at the next rising edge, and its result appears at the outputs one
+cycle later. Figure~\ref{fig:sim_cla} shows that all 16 results are correct
+($T_{clk}=5$\,ns).
+
+\onefig{0.95\textwidth}{ngspice/p1_q6_cla.png}{NGSPICE functional waveform of the complete 4-bit CLA adder with input and output flip-flops (pre-layout, $T_{clk}=5$\,ns).}{fig:sim_cla}
+
+\paragraph{Critical-path test vector.} $A=1111$, $B=0000$, and $c_0$ toggles $0\to1$ (and
+back $1\to0$). Then every $p_i=1$ and every $g_i=0$, so $p$ and $g$ do not
+change. The change of $c_0$ has to travel through every level of the carry
+look-ahead block (up to the 5-input AND and OR of $c_4$) and through the sum
+XORs. The output changes from $S=1111$, $c_4=0$ to $S=0000$, $c_4=1$.
+
+\paragraph{Measurement.} The delay is measured from the $50\%$ point of $c_0$
+(the output of the $c_0$ flip-flop) to the $50\%$ point of each output, using
+the NGSPICE \texttt{.meas} command, once for the rising and once for the
+falling transition of $c_0$. The two waveforms are shown in
+Figs.~\ref{fig:sim_tfall} and~\ref{fig:sim_trise}.
+
+
+
+
+
+% =====================================================================
+\section{Pre-Layout Results}
+\label{sec:pre}
+
+This section collects the numerical results of the NGSPICE simulations of
+Section~\ref{sec:ngspice}.
+
+\subsection{D flip-flop timing}
+
+\begin{table}[H]
+\centering
+\caption{D flip-flop timing, pre-layout.}
+\label{tab:pre_dff}
+\begin{tabular}{lc}
+\toprule
+Parameter & Pre-layout\\
+\midrule
+$t_{cq}$ ($Q$ rising)   & 92.6 ps \\
+$t_{cq}$ ($Q$ falling)  & 145.7 ps \\
+$t_{setup}$ ($D$ rising)  & $-14.6$ ps \\
+$t_{setup}$ ($D$ falling) & 76.4 ps \\
+$t_{hold}$ (capture 1)  & $-47.2$ ps \\
+$t_{hold}$ (capture 0)  & 48.7 ps \\
+\midrule
+\rowcolor{gray!12}\textbf{$t_{cq}$ (worst)}    & \textbf{145.7 ps} \\
+\rowcolor{gray!12}\textbf{$t_{setup}$ (worst)} & \textbf{76.4 ps} \\
+\rowcolor{gray!12}\textbf{$t_{hold}$ (worst)}  & \textbf{48.7 ps} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Why some values are negative.} In the TSPC flip-flop a rising $D$
+only has to discharge node $x$ through one NMOS. This is fast, so $D$ may rise
+even a few ps after the clock edge and still be captured (negative setup). In
+the same way, a falling $D$ after the edge cannot disturb a stored 1, because
+the PMOS M2 is already off (negative hold). The worst cases are $D$ falling
+(setup) and capture 0 (hold), and these are the values used later.
+
+\onefig{0.7\textwidth}{ngspice/p1_tcq_pre.png}{NGSPICE terminal output: pre-layout clock-to-Q delay $t_{cq}$.}{fig:term_tcq_pre}
+
+\onefig{0.7\textwidth}{ngspice/p1_tsu_pre.png}{NGSPICE terminal output: pre-layout setup time $t_{setup}$.}{fig:term_tsu_pre}
+
+\onefig{0.7\textwidth}{ngspice/p1_thold_pre.png}{NGSPICE terminal output: pre-layout hold time $t_{hold}$.}{fig:term_thold_pre}
+
+\subsection{Block delays}
+For every block the worst propagation delay of each output was found over all
+input transitions of the exhaustive test. Each output is loaded with a
+$20\lam/10\lam$ inverter.
+
+\begin{table}[H]
+\centering
+\caption{Worst block delays, pre-layout (ps).}
+\label{tab:pre_blockdelay}
+\begin{tabular}{llcc}
+\toprule
+Block & Output & $t_{pLH}$ & $t_{pHL}$\\
+\midrule
+\multirow{8}{*}{PG}
+ & $p_0$ & 141.7 & 127.7\\
+ & $p_1$ & 142.0 & 127.7\\
+ & $p_2$ & 142.2 & 127.7\\
+ & $p_3$ & 142.5 & 127.7\\
+ & $g_0$ & 90.0 & 89.1\\
+ & $g_1$ & 90.1 & 89.1\\
+ & $g_2$ & 90.2 & 89.1\\
+ & $g_3$ & 78.0 & 89.1\\
+\midrule
+\multirow{4}{*}{Carry}
+ & $c_1$ & 186.1 & 189.1\\
+ & $c_2$ & 258.1 & 239.9\\
+ & $c_3$ & 344.8 & 307.3\\
+ & $c_4$ & 434.4 & 386.4\\
+\midrule
+\multirow{4}{*}{Sum}
+ & $s_0$ & 141.7 & 127.7\\
+ & $s_1$ & 142.0 & 127.7\\
+ & $s_2$ & 142.2 & 127.7\\
+ & $s_3$ & 142.5 & 127.7\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Worst delay of each block, pre-layout.}
+\label{tab:pre_blocksummary}
+\begin{tabular}{lc}
+\toprule
+Block & Pre-layout\\
+\midrule
+PG block & 142.5 ps\\
+Carry look-ahead & 434.4 ps\\
+Sum block & 142.5 ps\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Critical path of the complete circuit}
+\label{sec:crit_pre}
+The test vector is $A=1111$, $B=0000$ with $c_0$ toggling
+(Section~\ref{sec:ngspice}).
+
+\begin{table}[H]
+\centering
+\caption{Pre-layout delays for A=1111, B=0000, $c_0$ toggling (ps).}
+\label{tab:pre_crit}
+\begin{tabular}{lcc}
+\toprule
+Output & $c_0: 0\to1$ & $c_0: 1\to0$\\
+\midrule
+$s_0$ ($t_{pHL}$ / $t_{pLH}$) & 88.5 & 121.7\\
+$s_1$ ($t_{pHL}$ / $t_{pLH}$) & 312.9 & 380.9\\
+$s_2$ ($t_{pHL}$ / $t_{pLH}$) & 357.6 & 460.6\\
+$s_3$ ($t_{pHL}$ / $t_{pLH}$) & 413.9 & \textbf{543.8}\\
+$c_4$ ($t_{pLH}$ / $t_{pHL}$) & 375.8 & 499.6\\
+\midrule
+\rowcolor{gray!12}\multicolumn{2}{l}{\textbf{$t_{pd,max}$ pre-layout} (slowest: $s_3$, $t_{pLH}$)} & \textbf{543.8 ps}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\onefig{0.7\textwidth}{ngspice/p1_crit_pre.png}{NGSPICE terminal output: pre-layout critical-path delays ($A=1111$, $B=0000$, $c_0$ toggling).}{fig:term_crit_pre}
+
+
+\subsection{Maximum clock frequency and power}
+The maximum clock frequency uses $f_{max}=1/(t_{pd,max}+t_{setup}+t_{hold})$,
+with $T_{min}=543.8+76.4+48.7=668.9\ps$. The average power was measured over
+10 clock cycles with the 16 test vectors applied, at this frequency.
+
+\begin{table}[H]
+\centering
+\caption{Maximum clock frequency and power, pre-layout.}
+\label{tab:pre_fmaxpower}
+\begin{tabular}{lc}
+\toprule
+Quantity & Pre-layout\\
+\midrule
+$1/(t_{pd,max}+t_{setup}+t_{hold})$ (formula) & 1.495 GHz\\
+\midrule
+$P_{avg}$ at 1.495 GHz & 5.061 mW\\
+$t_{pd,max}$ & 543.8 ps\\
+PDP $=P_{avg}\times t_{pd,max}$ & 2.752 pJ\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{All pre-layout values}
+
+\begin{table}[H]
+\centering
+\caption{Summary of all pre-layout values.}
+\label{tab:pre_all}
+\begin{tabular}{lc}
+\toprule
+Quantity & Pre-layout\\
+$t_{cq}$ (worst) & 145.7 ps\\
+$t_{setup}$ (worst) & 76.4 ps\\
+$t_{hold}$ (worst) & 48.7 ps\\
+\midrule
+PG block worst delay & 142.5 ps\\
+Carry block worst delay & 434.4 ps\\
+Sum block worst delay & 142.5 ps\\
+\midrule
+$t_{pd,max}$ (A=1111, B=0000, $c_0$ toggling) & 543.8 ps\\
+$f_{max}=1/(t_{pd,max}+t_{setup}+t_{hold})$ & 1.495 GHz\\
+\midrule
+$P_{avg}$ at $f_{max}$ & 5.061 mW\\
+PDP $=P_{avg}\times t_{pd,max}$ & 2.752 pJ\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{MAGIC Layouts}
+\label{sec:layout}
+
+The layouts follow the same order as the simulations of
+Section~\ref{sec:ngspice}.
+
+\subsection{Gate layouts}
+All gates were drawn in MAGIC with the SCN6M\_DEEP.09.tech27 technology
+file. Each gate passes DRC with zero errors. The layouts use one horizontal
+$V_{DD}$ rail at the top and one GND rail at the bottom, with poly gates
+running vertically between them.
+
+\onefig{0.3\textwidth}{magic/inv_magic.png}{MAGIC layout of the NOT gate.}{fig:lay_not}
+
+\onefig{0.35\textwidth}{magic/and2_magic.png}{MAGIC layout of the AND2 gate (NAND2 and output inverter).}{fig:lay_and2}
+
+\onefig{0.4\textwidth}{magic/and3_magic.png}{MAGIC layout of the AND3 gate (NAND3 and output inverter).}{fig:lay_and3}
+
+\onefig{0.45\textwidth}{magic/and4_magic.png}{MAGIC layout of the AND4 gate (NAND4 and output inverter).}{fig:lay_and4}
+
+\onefig{0.5\textwidth}{magic/and5_magic.png}{MAGIC layout of the AND5 gate (NAND5 and output inverter).}{fig:lay_and5}
+
+\onefig{0.35\textwidth}{magic/or2_magic.png}{MAGIC layout of the OR2 gate (NOR2 and output inverter).}{fig:lay_or2}
+
+\onefig{0.4\textwidth}{magic/or3_magic.png}{MAGIC layout of the OR3 gate (NOR3 and output inverter).}{fig:lay_or3}
+
+\onefig{0.45\textwidth}{magic/or4_magic.png}{MAGIC layout of the OR4 gate (NOR4 and output inverter).}{fig:lay_or4}
+
+\onefig{0.5\textwidth}{magic/or5_magic.png}{MAGIC layout of the OR5 gate (NOR5 and output inverter).}{fig:lay_or5}
+
+\onefig{0.4\textwidth}{magic/xor_magic.png}{MAGIC layout of the XOR gate.}{fig:lay_xor}
+
+\onefig{0.65\textwidth}{magic/dff_magic.png}{MAGIC layout of the TSPC D flip-flop.}{fig:lay_dff}
+
+\subsection{Block layouts}
+The PG, carry and sum blocks are built from the gate layouts above
+(Figs.~\ref{fig:lay_pg}--\ref{fig:lay_sum}). The routing scheme is the same
+for all three blocks:
+\begin{itemize}
+  \item every gate pin is brought out of the cell in metal1 and then runs
+        down in metal1 into a routing channel below the row;
+  \item vertical wire pitch: $7\lam$ ($0.63\um$);
+  \item the channel has horizontal metal2 tracks at a pitch of $9\lam$
+        ($0.81\um$), one net per track segment, joined by
+        metal1--metal2 vias;
+  \item $V_{DD}$ and GND are separate metal3 rails above and below, connected
+        to every cell through stacked vias;
+  \item every n-well is tied to $V_{DD}$ through an n-well contact, so all PMOS
+        bodies are at $V_{DD}$;
+  \item block inputs are labelled at the left edge and outputs at the right
+        edge.
+\end{itemize}
+All three block layouts are DRC clean.
+
+\onefig{0.95\textwidth}{magic/pg_magic.png}{MAGIC layout of the PG block.}{fig:lay_pg}
+
+\onefig{0.95\textwidth}{magic/carry_magic.png}{MAGIC layout of the carry look-ahead block.}{fig:lay_carry}
+
+\onefig{0.95\textwidth}{magic/sum_magic.png}{MAGIC layout of the sum block.}{fig:lay_sum}
+
+\begin{table}[H]
+\centering
+\caption{Size of the block layouts ($\lam=0.09\um$).}
+\label{tab:blocksize}
+\begin{tabular}{lccc}
+\toprule
+Block & Size ($\lam$) & Size ($\mu$m) & Transistors\\
+\midrule
+PG block & $1524\times272$ & $137.2\times24.5$ & 72\\
+Carry look-ahead & $1764\times365$ & $158.8\times32.9$ & 116\\
+Sum block & $1104\times272$ & $99.4\times24.5$ & 48\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Complete circuit layout and floor plan}
+Figure~\ref{fig:full_layout} shows the complete CLA layout and
+Fig.~\ref{fig:floor} the floor plan with the five regions marked.
+
+\onefig{0.95\textwidth}{magic/cla_magic.png}{Complete CLA physical layout in MAGIC.}{fig:full_layout}
+
+\onefig{0.95\textwidth}{magic/p1_q7_floor_plan.png}{Floor plan of the complete layout, with the five regions marked.}{fig:floor}
+
+\onefig{0.85\textwidth}{magic/p1_q7_total_area_cla.png}{MAGIC measurement of the complete-layout area.}{fig:layout_area}
+
+\onefig{0.85\textwidth}{magic/p1_q7_vertical_pitch_cla.png}{MAGIC measurement of the vertical pitch.}{fig:layout_pitch}
+
+The layout is organised from left to right in the order of the signal flow:
+\begin{enumerate}
+  \item the input flip-flop column ($a_i$, $b_i$, $c_0$);
+  \item the PG block (complement inverters, AND2 and XOR of every bit);
+  \item the carry look-ahead block, a staircase of AND/OR gates that gets
+        larger from bit 0 to bit 3;
+  \item the sum block (inverters and XOR);
+  \item the output flip-flop column.
+\end{enumerate}
+In the vertical direction the design is \emph{bit-sliced}: bit 0 is at the
+bottom and bit 3 at the top, so the wires of one bit stay inside its own row.
+
+\begin{table}[H]
+\centering
+\caption{Dimensions and pitches of the regular structures.}
+\label{tab:pitch}
+\begin{tabular}{lcc}
+\toprule
+Item & $\lam$ & $\mu$m\\
+\midrule
+Width $\times$ height of the complete layout & $2242\times1899$ & $201.78\times170.91$\\
+Area & -- & $34486\ \mu\text{m}^2$\\
+\midrule
+Vertical pitch of the bit slices (bit $i$ to bit $i+1$) & $\approx 453$ & $\approx 40.8$\\
+Vertical pitch of the $a_i$ / $b_i$ flip-flops inside a slice & 110 & 9.9\\
+Horizontal pitch: flip-flop column $\to$ inverter column & $\approx 160$ & $\approx 14.4$\\
+Horizontal pitch: inverter $\to$ AND2 $\to$ XOR columns & $\approx 75$ / $95$ & $\approx 6.8$ / $8.6$\\
+\midrule
+Block layouts: vertical metal1 wire pitch & 7 & 0.63\\
+Block layouts: horizontal metal2 track pitch & 9 & 0.81\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\onefig{0.8\textwidth}{magic/p1_q8_no_error.png}{MAGIC DRC check showing zero errors for the complete CLA layout.}{fig:drc}
+
+\subsection{Parasitic extraction}
+Each layout was extracted in MAGIC (\texttt{extract all}, then
+\texttt{ext2spice} with \texttt{cthresh 0} and \texttt{scale off}).
+The extracted netlist contains the transistors with their real diffusion
+areas and perimeters, plus all wiring capacitances.The model names \texttt{nfet}/\texttt{pfet} are renamed to
+\texttt{CMOSN}/\texttt{CMOSP}.
+
+
+The extracted block circuits were checked with the same exhaustive tests as
+before, with 0 wrong outputs. The number of extracted transistors matches the
+schematic: 72, 116 and 48.
+
+% =====================================================================
+\section{Post-Layout Simulation (NGSPICE)}
+\label{sec:post}
+
+The extracted circuits of Section~\ref{sec:layout} were simulated with the
+same stimulus as in Section~\ref{sec:ngspice}, in the same order. Every
+component keeps the same logic behaviour as before layout; the edges are
+slower because of the extracted parasitics, and this is quantified in
+Section~\ref{sec:compare}.
+
+\onefig{0.75\textwidth}{magic/inv_post_layout.png}{Post-layout NGSPICE transient response of the NOT gate.}{fig:post_not}
+
+\onefig{0.75\textwidth}{magic/and2_post_layout.png}{Post-layout NGSPICE transient response of the AND2 gate.}{fig:post_and2}
+
+\onefig{0.75\textwidth}{magic/and3_post_layout.png}{Post-layout NGSPICE transient response of the AND3 gate.}{fig:post_and3}
+
+\onefig{0.75\textwidth}{magic/and4_post_layout.png}{Post-layout NGSPICE transient response of the AND4 gate.}{fig:post_and4}
+
+\onefig{0.75\textwidth}{magic/and5_post_layout.png}{Post-layout NGSPICE transient response of the AND5 gate.}{fig:post_and5}
+
+\onefig{0.75\textwidth}{magic/or2_post_layout.png}{Post-layout NGSPICE transient response of the OR2 gate.}{fig:post_or2}
+
+\onefig{0.75\textwidth}{magic/or3_post_layout.png}{Post-layout NGSPICE transient response of the OR3 gate.}{fig:post_or3}
+
+\onefig{0.75\textwidth}{magic/or4_post_layout.png}{Post-layout NGSPICE transient response of the OR4 gate.}{fig:post_or4}
+
+\onefig{0.75\textwidth}{magic/or5_post_layout.png}{Post-layout NGSPICE transient response of the OR5 gate.}{fig:post_or5}
+
+\onefig{0.75\textwidth}{magic/xor_post_layout.png}{Post-layout NGSPICE transient response of the XOR gate.}{fig:post_xor}
+
+\onefig{0.75\textwidth}{magic/dff_post_layout.png}{Post-layout NGSPICE transient response of the TSPC D flip-flop.}{fig:post_dff}
+
+\onefig{0.95\textwidth}{magic/pg_post_layout.png}{Post-layout NGSPICE transient response of the PG block (exhaustive test).}{fig:post_pg}
+
+\onefig{0.95\textwidth}{magic/carry_post_layout.png}{Post-layout NGSPICE transient response of the carry look-ahead block (exhaustive test).}{fig:post_carry}
+
+\onefig{0.95\textwidth}{magic/sum_post_layout.png}{Post-layout NGSPICE transient response of the sum block (exhaustive test).}{fig:post_sum}
+
+\onefig{0.95\textwidth}{magic/cla_post_layout.png}{Post-layout NGSPICE functional waveform of the complete CLA adder ($T_{clk}=5$\,ns).}{fig:post_cla}
+
+
+All 16 results of the complete adder are correct after layout
+(Fig.~\ref{fig:post_cla}), and the exhaustive block tests again give 0 wrong
+outputs.
+
+% =====================================================================
+\section{Pre-Layout vs Post-Layout Comparison}
+\label{sec:compare}
+
+The extracted netlists of the flip-flop and of the three blocks were connected
+in the same way as the schematic, and every simulation was repeated. The
+results are compared in Table~\ref{tab:prepost}.
+
+\begin{table}[H]
+\centering
+\caption{Schematic (pre-layout) vs post-layout results of the complete design.}
+\label{tab:prepost}
+\begin{tabular}{lccc}
+\toprule
+Quantity & Pre-layout & Post-layout & Change\\
+\midrule
+Functional test, 16 vectors at $T_{clk}=5$\,ns & all correct & all correct & --\\
+Block tests (exhaustive) & 0 errors & 0 errors & --\\
+\midrule
+$t_{cq}$ (worst) & 145.7 ps & 153.0 ps & +5.0\%\\
+$t_{setup}$ (worst) & 76.4 ps & 80.4 ps & +5.2\%\\
+$t_{hold}$ (worst) & 48.7 ps & 50.2 ps & +3.1\%\\
+\midrule
+PG block worst delay & 142.5 ps & 205.9 ps & +44.5\%\\
+Carry block worst delay & 434.4 ps & 545.1 ps & +25.5\%\\
+Sum block worst delay & 142.5 ps & 193.1 ps & +35.6\%\\
+\midrule
+$t_{pd,max}$ (Q9 vector) & 543.8 ps & 701.3 ps & +29.0\%\\
+$f_{max}=1/(t_{pd,max}+t_{setup}+t_{hold})$ & 1.495 GHz & 1.202 GHz & $-19.6\%$\\
+$1/(t_{cq}+t_{pd,max}+t_{setup})$ & 1.306 GHz & 1.070 GHz & $-18.1\%$\\
+Highest working $f_{clk}$ (simulated) & 1.137 GHz & 0.829 GHz & $-27.1\%$\\
+\midrule
+$P_{avg}$ at $f_{max}$ & 5.061 mW & 5.164 mW & +2.0\%\\
+PDP $=P_{avg}\times t_{pd,max}$ & 2.752 pJ & 3.622 pJ & +31.6\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{D flip-flop timing}
+\begin{table}[H]
+\centering
+\caption{D flip-flop timing, pre-layout vs post-layout (values from the NGSPICE timing decks).}
+\label{tab:dff}
+\begin{tabular}{lcc c}
+\toprule
+Parameter & Pre-layout & Post-layout & Change\\
+\midrule
+$t_{cq}$ ($Q$ rising)   & 92.6 ps  & 98.9 ps  & +6.8\% \\
+$t_{cq}$ ($Q$ falling)  & 145.7 ps & 153.0 ps & +5.0\% \\
+$t_{setup}$ ($D$ rising)  & $-14.6$ ps & $-12.9$ ps & -- \\
+$t_{setup}$ ($D$ falling) & 76.4 ps  & 80.4 ps  & +5.2\% \\
+$t_{hold}$ (capture 1)  & $-47.2$ ps & $-47.7$ ps & -- \\
+$t_{hold}$ (capture 0)  & 48.7 ps  & 50.2 ps  & +3.1\% \\
+\midrule
+\rowcolor{gray!12}\textbf{$t_{cq}$ (worst)}    & \textbf{145.7 ps} & \textbf{153.0 ps} & +5.0\% \\
+\rowcolor{gray!12}\textbf{$t_{setup}$ (worst)} & \textbf{76.4 ps}  & \textbf{80.4 ps}  & +5.2\% \\
+\rowcolor{gray!12}\textbf{$t_{hold}$ (worst)}  & \textbf{48.7 ps}  & \textbf{50.2 ps}  & +3.1\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\onefig{0.7\textwidth}{magic/p1_tcq_post.png}{NGSPICE terminal output: post-layout clock-to-Q delay $t_{cq}$.}{fig:term_tcq_post}
+
+\onefig{0.7\textwidth}{magic/p1_tsu_post.png}{NGSPICE terminal output: post-layout setup time $t_{setup}$.}{fig:term_tsu_post}
+
+\onefig{0.7\textwidth}{magic/p1_thold_post.png}{NGSPICE terminal output: post-layout hold time $t_{hold}$.}{fig:term_thold_post}
+
+
+\subsection{Block delays}
+\subsection{Schematic vs post-layout block delays}
+For every block the worst propagation delay of each output was found over all
+input transitions of the exhaustive test. Each output is loaded with a
+$20\lam/10\lam$ inverter.
+
+\begin{table}[H]
+\centering
+\caption{Worst block delays, schematic (pre) vs extracted (post).}
+\label{tab:blockdelay}
+\begin{tabular}{llcccc}
+\toprule
+Block & Output & $t_{pLH}$ pre & $t_{pLH}$ post & $t_{pHL}$ pre & $t_{pHL}$ post\\
+\midrule
+\multirow{8}{*}{PG}
+ & $p_0$ & 141.7 & 205.9 & 127.7 & 182.7\\
+ & $p_1$ & 142.0 & 189.5 & 127.7 & 168.9\\
+ & $p_2$ & 142.2 & 178.8 & 127.7 & 164.5\\
+ & $p_3$ & 142.5 & 170.0 & 127.7 & 156.9\\
+ & $g_0$ & 90.0 & 124.4 & 89.1 & 121.7\\
+ & $g_1$ & 90.1 & 113.5 & 89.1 & 114.8\\
+ & $g_2$ & 90.2 & 104.4 & 89.1 & 104.6\\
+ & $g_3$ & 78.0 & 79.8 & 89.1 & 91.8\\
+\midrule
+\multirow{4}{*}{Carry}
+ & $c_1$ & 186.1 & 252.3 & 189.1 & 256.3\\
+ & $c_2$ & 258.1 & 312.4 & 239.9 & 304.7\\
+ & $c_3$ & 344.8 & 402.8 & 307.3 & 360.0\\
+ & $c_4$ & 434.4 & 545.1 & 386.4 & 534.0\\
+\midrule
+\multirow{4}{*}{Sum}
+ & $s_0$ & 141.7 & 193.1 & 127.7 & 175.1\\
+ & $s_1$ & 142.0 & 182.8 & 127.7 & 166.9\\
+ & $s_2$ & 142.2 & 174.2 & 127.7 & 161.2\\
+ & $s_3$ & 142.5 & 165.9 & 127.7 & 155.1\\
+\bottomrule
+\multicolumn{6}{l}{\footnotesize all values in ps}
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Summary: worst delay of each block.}
+\label{tab:blocksummary}
+\begin{tabular}{lccc}
+\toprule
+Block & Pre-layout & Post-layout & Increase\\
+\midrule
+PG block & 142.5 ps & 205.9 ps & +44.5\%\\
+Carry look-ahead & 434.4 ps & 545.1 ps & +25.5\%\\
+Sum block & 142.5 ps & 193.1 ps & +35.6\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+After layout every block becomes slower. The extra delay comes from the
+metal wiring capacitance and from the real source/drain junction
+capacitances. Bit 0 of the PG and sum blocks is affected most, because its
+wires to the channel tracks are the longest in these layouts.
+
+\subsection{Critical path of the complete circuit}
+\label{sec:crit}
+Test vector: $A=1111$, $B=0000$, $c_0$ toggling (see Section~\ref{sec:ngspice}).
+
+\begin{table}[H]
+\centering
+\caption{Delays for A=1111, B=0000, $c_0$ toggling (ps).}
+\label{tab:crit}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{$c_0: 0\to1$} & \multicolumn{2}{c}{$c_0: 1\to0$}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Output & pre & post & pre & post\\
+\midrule
+$s_0$ ($t_{pHL}$ / $t_{pLH}$) & 88.5 & 133.0 & 121.7 & 151.6\\
+$s_1$ ($t_{pHL}$ / $t_{pLH}$) & 312.9 & 422.4 & 380.9 & 513.1\\
+$s_2$ ($t_{pHL}$ / $t_{pLH}$) & 357.6 & 463.4 & 460.6 & 597.2\\
+$s_3$ ($t_{pHL}$ / $t_{pLH}$) & 413.9 & 499.3 & \textbf{543.8} & 670.1\\
+$c_4$ ($t_{pLH}$ / $t_{pHL}$) & 375.8 & 578.3 & 499.6 & \textbf{701.3}\\
+\midrule
+\rowcolor{gray!12}\multicolumn{3}{l}{\textbf{$t_{pd,max}$ pre-layout} (slowest: $s_3$, $t_{pLH}$)} & \multicolumn{2}{c}{\textbf{543.8 ps}}\\
+\rowcolor{gray!12}\multicolumn{3}{l}{\textbf{$t_{pd,max}$ post-layout} (slowest: $c_4$, $t_{pHL}$)} & \multicolumn{2}{c}{\textbf{701.3 ps}}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\onefig{0.7\textwidth}{magic/p1_crit_post.png}{NGSPICE terminal output: post-layout critical-path delays ($A=1111$, $B=0000$, $c_0$ toggling).}{fig:term_crit_post}
+
+
+\paragraph{Extra check: other input transitions.} As a check, every single
+input ($a_0..a_3$, $b_0..b_3$, $c_0$) was toggled in both directions from all
+32 base vectors with $P=1111$. A path that starts at $A$ or $B$ also goes
+through the PG block, so it is longer than the $c_0$ path. The slowest one
+found is $b_2: 1\to0$ with $A=1011$, $c_0=1$, measured to $s_3$:
+\begin{itemize}
+  \item pre-layout: $779.9\ps$;
+  \item post-layout: $1057.4\ps$ (for the mirrored vector $a_2: 1\to0$, $B=1011$).
+\end{itemize}
+
+\subsection{Maximum clock frequency}
+\label{sec:fmax}
+\paragraph{Post-layout} Finding $f_{max}=\dfrac{1}{t_{pd,max}+t_{setup}+t_{hold}}$
+from the post-layout values.
+
+\paragraph{Calculations}
+\begin{align*}
+  \text{post-layout: }\; T_{min} &= 701.3 + 80.4 + 50.2 = 831.9\ps
+  &\Rightarrow\; f_{max} &= \frac{1}{831.9\ps} = \mathbf{1.202\,GHz}\\
+  \text{pre-layout: }\; T_{min} &= 543.8 + 76.4 + 48.7 = 668.9\ps
+  &\Rightarrow\; f_{max} &= \frac{1}{668.9\ps} = 1.495\,\text{GHz}
+\end{align*}
+
+
+
+\begin{table}[H]
+\centering
+\caption{Maximum clock frequency.}
+\label{tab:fmax}
+\begin{tabular}{lcc}
+\toprule
+Definition & Pre-layout & Post-layout\\
+\midrule
+$1/(t_{pd,max}+t_{setup}+t_{hold})$ & 1.495 GHz & \textbf{1.202 GHz}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\subsection{Power}
+The average power is
+\begin{equation}
+  P_{avg} = \frac{V_{DD}}{T}\int_{T_1}^{T_2} I_{V_{DD}}(t)\,dt ,
+\end{equation}
+taken over $T=T_2-T_1=10$ clock cycles while the 16 test vectors are applied,
+with the clock at $f_{max}$. The supply charge is measured with the NGSPICE
+\texttt{.meas} command (\texttt{INTEG} of the supply current) and the
+power--delay product is $P_{avg}\times t_{pd,max}$.
+
+\begin{table}[H]
+\centering
+\caption{Average power and power-delay product at $f_{max}$.}
+\label{tab:power}
+\begin{tabular}{lcc}
+\toprule
+Quantity & Pre-layout & Post-layout\\
+\midrule
+Clock frequency used ($f_{max}$ of Q10) & 1.495 GHz & 1.202 GHz\\
+$P_{avg}$ & 5.061 mW & \textbf{5.164 mW}\\
+$t_{pd,max}$ & 543.8 ps & 701.3 ps\\
+PDP $=P_{avg}\times t_{pd,max}$ & 2.752 pJ & \textbf{3.622 pJ}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The post-layout power is almost the same even though the clock is about 20\%
+slower. The extracted wiring capacitance is charged and discharged in every
+cycle, so the energy per cycle is larger. A large part of the power comes from
+the 14 TSPC flip-flops, whose internal nodes switch with the clock every
+cycle.
+
+% =====================================================================
+\section{Summary}
+
+\begin{table}[H]
+\centering
+\caption{Final results of Part I.}
+\label{tab:final}
+\begin{tabular}{lcc}
+\toprule
+Parameter & Pre-layout & Post-layout\\
+\midrule
+$t_{cq}$ / $t_{setup}$ / $t_{hold}$ & 145.7 / 76.4 / 48.7 ps & 153.0 / 80.4 / 50.2 ps\\
+$t_{pd,max}$ (A=1111, B=0000, $c_0$ toggling) & 543.8 ps & 701.3 ps\\
+$f_{max}$ (formula of Q10) & 1.495 GHz & 1.202 GHz\\
+$P_{avg}$ at $f_{max}$ & 5.061 mW & 5.164 mW\\
+PDP & 2.752 pJ & 3.622 pJ\\
+Layout area (complete circuit) & \multicolumn{2}{c}{$201.78\times170.91\um = 34486\ \mu\text{m}^2$}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A 4-bit carry look-ahead adder with input and output TSPC flip-flops was
+designed, simulated, laid out and verified after extraction. The adder adds
+correctly for every tested input, before and after layout. Layout parasitics
+increase the critical delay by about 29\% and lower the maximum clock
+frequency by about 20\%. This shows why post-layout simulation is needed
+before deciding the clock frequency.
+
+% =====================================================================
+\begin{thebibliography}{9}
+\bibitem{yuan} \textbf{Sricharan Notes}
+\bibitem{weste} N. H. E. Weste and D. M. Harris, \emph{CMOS VLSI Design: A Circuits and Systems Perspective}, 4th ed., Pearson.
+\bibitem{rabaey} J. M. Rabaey, A. Chandrakasan and B. Nikolic, \emph{Digital Integrated Circuits: A Design Perspective}, 2nd ed., Pearson.
+\bibitem{ngspice} NGSPICE User's Manual, \url{https://ngspice.sourceforge.io/docs.html}.
+\bibitem{magic} MAGIC VLSI Layout Tool, \url{http://opencircuitdesign.com/magic/}.
+\end{thebibliography}
+
+\end{document}

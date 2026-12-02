@@ -1,0 +1,89 @@
+Part II - Extracted baseline and SIMD average power
+.include "extracted_cells.inc"
+
+* Part 1 post-layout verified working period, 674.582 MHz.
+.param Tclk=1.4824n
+.param Tstart='4*Tclk' Tstop='14*Tclk'
+.csparam period_sec={Tclk}
+.csparam start_sec={Tstart}
+.csparam stop_sec={Tstop}
+
+* Measure only adder supply power. The matched inverter loads have their own rail.
+Vdirect vdd_direct 0 1.8
+Vwide vdd_wide 0 1.8
+Vdual vdd_dual 0 1.8
+Vload vload 0 1.8
+Vmode mode_high 0 1.8
+Vcin cin0 0 PULSE(0 1.8 0 50p 50p '2*Tclk - 50p' '4*Tclk')
+Va0 a0 0 1.8
+Va1 a1 0 1.8
+Va2 a2 0 1.8
+Va3 a3 0 1.8
+Va4 a4 0 1.8
+Va5 a5 0 1.8
+Va6 a6 0 1.8
+Va7 a7 0 1.8
+Vb0 b0 0 0
+Vb1 b1 0 0
+Vb2 b2 0 0
+Vb3 b3 0 0
+Vb4 b4 0 0
+Vb5 b5 0 0
+Vb6 b6 0 0
+Vb7 b7 0 0
+
+Xd a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7 cin0
++ ds0 ds1 ds2 ds3 ds4 ds5 ds6 ds7 dc0 dc1 vdd_direct 0 baseline_adder_pex
+Xd_loads ds0 ds1 ds2 ds3 ds4 ds5 ds6 ds7 vload 0 postlayout_sum_loads
+
+Xw a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7 cin0 0
++ ws0 ws1 ws2 ws3 ws4 ws5 ws6 ws7 wc0 wc1 vdd_wide 0 simd_adder_pex
+Xw_loads ws0 ws1 ws2 ws3 ws4 ws5 ws6 ws7 vload 0 postlayout_sum_loads
+
+Xl a0 a1 a2 a3 a4 a5 a6 a7 b0 b1 b2 b3 b4 b5 b6 b7 cin0 mode_high
++ ls0 ls1 ls2 ls3 ls4 ls5 ls6 ls7 lc0 lc1 vdd_dual 0 simd_adder_pex
+Xl_loads ls0 ls1 ls2 ls3 ls4 ls5 ls6 ls7 vload 0 postlayout_sum_loads
+.control
+tran 5p $&stop_sec
+set curplottitle = Madhav-2025102050-Q4b-postlayout-power-PartII-PostLayout
+let freq_hz = 1/period_sec
+let p_direct = -v(vdd_direct)*i(vdirect)
+meas tran avg_direct avg p_direct from=$&start_sec to=$&stop_sec
+let p_wide = -v(vdd_wide)*i(vwide)
+meas tran avg_wide avg p_wide from=$&start_sec to=$&stop_sec
+let p_dual = -v(vdd_dual)*i(vdual)
+meas tran avg_dual avg p_dual from=$&start_sec to=$&stop_sec
+let power_penalty_pct = 100*(avg_wide-avg_direct)/avg_direct
+print freq_hz avg_direct avg_wide avg_dual power_penalty_pct
+
+* All three DUTs receive identical data activity.
+let d_word = 1*(v(ds0) gt 0.9) + 2*(v(ds1) gt 0.9) + 4*(v(ds2) gt 0.9) + 8*(v(ds3) gt 0.9) + 16*(v(ds4) gt 0.9) + 32*(v(ds5) gt 0.9) + 64*(v(ds6) gt 0.9) + 128*(v(ds7) gt 0.9)
+let w_word = 1*(v(ws0) gt 0.9) + 2*(v(ws1) gt 0.9) + 4*(v(ws2) gt 0.9) + 8*(v(ws3) gt 0.9) + 16*(v(ws4) gt 0.9) + 32*(v(ws5) gt 0.9) + 64*(v(ws6) gt 0.9) + 128*(v(ws7) gt 0.9)
+let l_word = 1*(v(ls0) gt 0.9) + 2*(v(ls1) gt 0.9) + 4*(v(ls2) gt 0.9) + 8*(v(ls3) gt 0.9) + 16*(v(ls4) gt 0.9) + 32*(v(ls5) gt 0.9) + 64*(v(ls6) gt 0.9) + 128*(v(ls7) gt 0.9)
+* Hold each input vector for two clocks. Measure ten clocks (five vectors).
+let vector_index = 0
+let errors = 0
+while vector_index < 5
+  let sample = start_sec + (2*vector_index+1.95)*period_sec
+  meas tran actual_d find d_word at=$&sample
+  meas tran actual_w find w_word at=$&sample
+  meas tran actual_l find l_word at=$&sample
+  let odd = vector_index - 2*floor(vector_index/2)
+  let expected = 255*odd
+  let expected_l = 240 + 15*odd
+  if abs(actual_d-expected)>0.1 or abs(actual_w-expected)>0.1 or abs(actual_l-expected_l)>0.1
+    let errors = errors + 1
+  end
+  let vector_index = vector_index + 1
+end
+if errors > 0
+  quit 1
+end
+echo PASS five two-clock vectors across ten measured cycles for all three DUTs
+* Q4 uses the matched Cin-to-S7 delays from postlayout_delay_tb.cir.
+let edp_direct = avg_direct*(1.256900n)^2
+let edp_wide = avg_wide*(1.339197n)^2
+print edp_direct edp_wide
+
+.endc
+.end

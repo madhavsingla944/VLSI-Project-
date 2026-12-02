@@ -1,0 +1,152 @@
+* =====================================================================
+*  FILE : 03_cla_fmax_power_pre.cir      (PRE-LAYOUT / schematic)
+*  PART I  Q6 / Q10 / Q11 : run the registered adder at the selected clock, check that it
+*                           still works, measure average power and PDP for the C0 test
+*
+*  STEP 1 : copy the numbers found with files 01, 02 and 04 into the
+*           .param lines below.
+*  STEP 2 : choose the clock period (line (a) or line (b), see below)
+*     (a) Q10 formula      : Tclk = tpd,max + tsetup + thold
+*     (b) register-to-register limit (what the hardware really needs):
+*                            Tclk = t_clk->out,max + tsetup
+*         t_clk->out = time from the clock edge until the slowest CLA output
+*         is stable = tcq of the input flip-flop + delay of the CLA.
+*         It is the larger of   (tcq_c0 + tpd,max)  from file 02
+*                         and   (tclk_s3_ok_XY)     from file 04.
+*         Then the output flip-flop still needs tsetup before the next edge.
+*         Hold time is not part of this sum - it is a separate short-path
+*         check (fastest clk->out must be larger than thold).
+*     Run the file once with (a) and once with (b) and compare.
+*
+*  Input pattern = the Q9 worst case, now at full speed:
+*     A = 1111, B = 0000 (constant) and C0 toggles EVERY clock cycle.
+*     -> every cycle the critical path is used and all five outputs
+*        switch: S = 1111 <-> 0000 and C4 = 0 <-> 1.
+*     If the clock is too fast the output flip-flops catch the old value
+*     and the outputs stop toggling correctly (FIND checks below).
+*
+*  Pavg = VDD x average(I_VDD) over 10 cycles  = (VDD/(T2-T1)) * integral I_VDD dt
+*         with T1 = 2T and T2 = 12T
+*  PDP  = Pavg x tpd,max
+*
+*  Files : TSMC_180nm.txt, NOT.cir, and2..and5.cir, or2..or5.cir,
+*         xor.cir, tspc-dff.cir, pg_gen.cir, carry_gen.cir, sum_gen.cir
+*  Run   : ngspice 03_cla_fmax_power_pre.cir
+* =====================================================================
+.include "TSMC_180nm.txt"
+.include "NOT.cir"
+.include "and2.cir"
+.include "and3.cir"
+.include "and4.cir"
+.include "and5.cir"
+.include "or2.cir"
+.include "or3.cir"
+.include "or4.cir"
+.include "or5.cir"
+.include "xor.cir"
+.include "tspc-dff.cir"
+.include "pg_gen.cir"
+.include "carry_gen.cir"
+.include "sum_gen.cir"
+
+.param LAMBDA = 0.09u
+.param VDD = 1.8
+.param TR  = 50p          $ rise/fall time of clock and inputs
+
+* ---------- results of files 01, 02 and 04 (pre-layout) --------------
+.param TPD     = 543.7p   $ tpd,max of the CLA (C0 test)                 file 02
+.param TSU     = 80p    $ setup time of the flip-flop                  file 01
+.param THOLD   = 50p    $ hold time of the flip-flop                   file 01
+.param TCO_MAX = 1011.1p   $ worst clock->CLA-output delay          files 02 / 04
+
+* ---------- clock period ----------------------------------------------------
+* (a) Q10 formula :  T = tpd,max + tsetup + thold
+*.param T = {TPD+TSU+THOLD}
+* (b) register-to-register limit :  T = t_clk->out,max + tsetup
+*     Active period: verified working frequency for this test vector.
+.param T = {TCO_MAX+TSU}
+
+Vdd vdd gnd {VDD}
+
+* clock : rising edges (50 %) at T, 2T, 3T, ...
+Vclk clk gnd PULSE(0 1.8 {T-TR/2} {TR} {TR} {T/2-TR} {T})
+
+* A = 1111 , B = 0000
+Va0 a0d gnd 1.8
+Va1 a1d gnd 1.8
+Va2 a2d gnd 1.8
+Va3 a3d gnd 1.8
+Vb0 b0d gnd 0
+Vb1 b1d gnd 0
+Vb2 b2d gnd 0
+Vb3 b3d gnd 0
+* C0 : changes in the MIDDLE of a cycle (its own setup/hold always met)
+*      1 during 1.5T..2.5T, 0 during 2.5T..3.5T, 1 ...   (period 2T)
+*      -> C0 captured = 1 at edges 2T,4T,6T...  and = 0 at edges 3T,5T,7T...
+Vc0 c0d gnd PULSE(0 1.8 {1.5*T-TR/2} {TR} {TR} {T-TR} {2*T})
+
+* ---------- input registers -------------------------------------------------
+Xfa0 a0d a0 clk vdd gnd ffposedge
+Xfa1 a1d a1 clk vdd gnd ffposedge
+Xfa2 a2d a2 clk vdd gnd ffposedge
+Xfa3 a3d a3 clk vdd gnd ffposedge
+Xfb0 b0d b0 clk vdd gnd ffposedge
+Xfb1 b1d b1 clk vdd gnd ffposedge
+Xfb2 b2d b2 clk vdd gnd ffposedge
+Xfb3 b3d b3 clk vdd gnd ffposedge
+Xfc0 c0d c0 clk vdd gnd ffposedge
+
+* ---------- CLA ---------------------------------------------------------------
+Xpg    a0 a1 a2 a3 b0 b1 b2 b3 p0 p1 p2 p3 g0 g1 g2 g3 vdd gnd pg_gen
+Xcarry p0 p1 p2 p3 g0 g1 g2 g3 c0 c1 c2 c3 c4 vdd gnd carry_gen
+Xsum   p0 p1 p2 p3 c0 c1 c2 c3 s0 s1 s2 s3 vdd gnd sum_gen
+
+* ---------- output registers + 20L/10L inverter loads -----------------------
+Xfs0 s0 s0q clk vdd gnd ffposedge
+Xfs1 s1 s1q clk vdd gnd ffposedge
+Xfs2 s2 s2q clk vdd gnd ffposedge
+Xfs3 s3 s3q clk vdd gnd ffposedge
+Xfc4 c4 c4q clk vdd gnd ffposedge
+Xl0 s0q_b s0q vdd gnd inv
+Xl1 s1q_b s1q vdd gnd inv
+Xl2 s2q_b s2q vdd gnd inv
+Xl3 s3q_b s3q vdd gnd inv
+Xl4 c4q_b c4q vdd gnd inv
+
+.tran 1p {14*T}
+
+* ---------- measurements ----------------------------------------------------
+.control
+run
+* clock period actually applied (rising edge 2 -> rising edge 3)
+meas tran tclk TRIG v(clk) VAL=0.9 RISE=2 TARG v(clk) VAL=0.9 RISE=3
+let fclk = 1/tclk
+
+* functional check :
+*   edge 10T captures C0=1 -> S=0000, C4=1 is stored at edge 11T
+*   edge 11T captures C0=0 -> S=1111, C4=0 is stored at edge 12T
+let ta = 11.8*tclk
+let tb = 12.8*tclk
+meas tran s3q_after_11T FIND v(s3q) AT=$&ta     $ expected 0
+meas tran c4q_after_11T FIND v(c4q) AT=$&ta     $ expected 1.8
+meas tran s3q_after_12T FIND v(s3q) AT=$&tb     $ expected 1.8
+meas tran c4q_after_12T FIND v(c4q) AT=$&tb     $ expected 0
+
+* average power over 10 clock cycles (2T .. 12T)  and  PDP
+let t1 = 2*tclk
+let t2 = 12*tclk
+meas tran iavg AVG i(Vdd) FROM=$&t1 TO=$&t2
+let pavg = -1.8*iavg
+let tpd  = 543.7e-12          $ tpd,max from file 02 (same as TPD above)
+let pdp  = pavg*tpd
+echo
+print tclk fclk pavg pdp
+
+set curplottitle = Madhav-2025102050-Q10-Registered-Outputs-PartI-PreLayout
+plot v(clk) v(c0)+2 v(s0q)+4 v(s1q)+6 v(s2q)+8 v(s3q)+10 v(c4q)+12
+set curplottitle = Madhav-2025102050-Q10-Critical-Path-PartI-PreLayout
+plot v(clk) v(c0)+2 v(s3)+4 v(c4)+6 v(s3q)+8 v(c4q)+10 xlimit $&t1 $&ta
+set curplottitle = Madhav-2025102050-Q11-Supply-Current-PartI-PreLayout
+plot -i(Vdd)
+.endc
+.end

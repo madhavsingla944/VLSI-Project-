@@ -1,0 +1,21 @@
+* 3-Input AND Gate Testbench
+.include "TSMC_180nm.txt"
+.include "and3.cir"
+
+.param LAMBDA = 0.09u
+Vdd vdd gnd 1.8V
+
+VinA a gnd PULSE(0 1.8 0 0.1n 0.1n 5n 10n)
+VinB b gnd PULSE(0 1.8 0 0.1n 0.1n 10n 20n)
+VinC c gnd PULSE(0 1.8 0 0.1n 0.1n 20n 40n)
+
+X1 a b c out vdd gnd and3
+
+.tran 0.1n 50n
+
+.control
+run
+set curplottitle = Madhav-2025102050-Q3-and3-PartI-PreLayout
+plot v(a) v(b)+2 v(c)+4 v(out)+6
+.endc
+.end

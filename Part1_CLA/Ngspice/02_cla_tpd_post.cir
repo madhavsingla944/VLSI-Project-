@@ -1,0 +1,111 @@
+* =====================================================================
+*  FILE : 02_cla_tpd_post.cir          (POST-LAYOUT / extracted from MAGIC)
+*  PART I  Q6 + Q9 : worst-case propagation delay tpd,max of the 4-bit CLA
+*
+*  Test vector (from Q9):  A = 1111 , B = 0000  (kept constant)
+*                          C0 toggles 0 -> 1 -> 0
+*  Since A,B are constant, every Pi = 1 and every Gi = 0.
+*  So the change in C0 has to ripple through ALL CLA levels:
+*      C0 rises : S = 1111 -> 0000 , C4 = 0 -> 1
+*      C0 falls : S = 0000 -> 1111 , C4 = 1 -> 0
+*  Delay is measured from 50% of C0 (input flip-flop output) to 50% of
+*  every output bit (S0..S3, C4), both tpHL and tpLH.
+*  The largest of the 10 numbers = tpd,max.
+*  Also measured: clock-to-Q of the C0 flip-flop WITH its real load
+*  (C0 drives many gates of the carry and sum blocks, so this tcq is larger
+*  than the tcq of file 01). It is needed for the clock-period check (file 03).
+*
+*  Run :  ngspice 02_cla_tpd_post.cir
+*  Files needed in the same folder: TSMC_180nm.txt, NOT.cir (load inverter),
+*  dff_post.cir, pg_gen_post.cir, carry_gen_post.cir, sum_gen_post.cir
+*  (all four blocks are the netlists EXTRACTED from the MAGIC layouts)
+* =====================================================================
+.include "TSMC_180nm.txt"
+.include "NOT.cir"
+.include "dff_post.cir"
+.include "pg_gen_post.cir"
+.include "carry_gen_post.cir"
+.include "sum_gen_post.cir"
+
+.param LAMBDA = 0.09u
+Vdd vdd gnd 1.8V
+
+* ---------- clock : period 10 ns (slow, so timing is never violated) ----
+* rising edges (50 %) at 10 ns, 20 ns, 30 ns, 40 ns
+Vclk clk gnd PULSE(0 1.8 9.975n 50p 50p 4.95n 10n)
+
+* ---------- inputs ------------------------------------------------------
+* A = 1111
+Va0 a0d gnd 1.8
+Va1 a1d gnd 1.8
+Va2 a2d gnd 1.8
+Va3 a3d gnd 1.8
+* B = 0000
+Vb0 b0d gnd 0
+Vb1 b1d gnd 0
+Vb2 b2d gnd 0
+Vb3 b3d gnd 0
+* C0 : 0 until 15 ns, 1 from 15 ns to 25 ns, then 0 again
+*      -> flip-flop output c0 rises just after the 20 ns clock edge
+*      -> flip-flop output c0 falls just after the 30 ns clock edge
+Vc0 c0d gnd PWL(0 0  14.975n 0  15.025n 1.8  24.975n 1.8  25.025n 0)
+
+* ---------- input registers (9 TSPC D flip-flops) ------------------------
+Xfa0 a0d a0 clk vdd gnd dff_post
+Xfa1 a1d a1 clk vdd gnd dff_post
+Xfa2 a2d a2 clk vdd gnd dff_post
+Xfa3 a3d a3 clk vdd gnd dff_post
+Xfb0 b0d b0 clk vdd gnd dff_post
+Xfb1 b1d b1 clk vdd gnd dff_post
+Xfb2 b2d b2 clk vdd gnd dff_post
+Xfb3 b3d b3 clk vdd gnd dff_post
+Xfc0 c0d c0 clk vdd gnd dff_post
+
+* ---------- combinational CLA : PG -> carry -> sum ----------------------
+Xpg    a0 a1 a2 a3 b0 b1 b2 b3 p0 p1 p2 p3 g0 g1 g2 g3 vdd gnd pg_gen_post
+Xcarry p0 p1 p2 p3 g0 g1 g2 g3 c0 c1 c2 c3 c4 vdd gnd carry_gen_post
+Xsum   p0 p1 p2 p3 c0 c1 c2 c3 s0 s1 s2 s3 vdd gnd sum_gen_post
+
+* ---------- output registers + 20L/10L inverter load on every output ----
+Xfs0 s0 s0q clk vdd gnd dff_post
+Xfs1 s1 s1q clk vdd gnd dff_post
+Xfs2 s2 s2q clk vdd gnd dff_post
+Xfs3 s3 s3q clk vdd gnd dff_post
+Xfc4 c4 c4q clk vdd gnd dff_post
+Xl0 s0q_b s0q vdd gnd inv
+Xl1 s1q_b s1q vdd gnd inv
+Xl2 s2q_b s2q vdd gnd inv
+Xl3 s3q_b s3q vdd gnd inv
+Xl4 c4q_b c4q vdd gnd inv
+
+.tran 1p 40n
+
+.control
+run
+
+* ---------- clock-to-Q of the C0 flip-flop (loaded) -----------------------
+* clock edges : RISE=2 is the 20 ns edge, RISE=3 is the 30 ns edge
+meas tran tcq_c0_lh TRIG v(clk) VAL=0.9 RISE=2 TARG v(c0) VAL=0.9 RISE=1 TD=19n
+meas tran tcq_c0_hl TRIG v(clk) VAL=0.9 RISE=3 TARG v(c0) VAL=0.9 FALL=1 TD=29n
+
+* ---------- tpd measurements (Q9) ----------------------------------------
+* C0 RISES (after 20 ns edge): S0..S3 fall (tpHL), C4 rises (tpLH)
+meas tran tphl_s0 TRIG v(c0) VAL=0.9 RISE=1 TD=19n TARG v(s0) VAL=0.9 FALL=1 TD=19n
+meas tran tphl_s1 TRIG v(c0) VAL=0.9 RISE=1 TD=19n TARG v(s1) VAL=0.9 FALL=1 TD=19n
+meas tran tphl_s2 TRIG v(c0) VAL=0.9 RISE=1 TD=19n TARG v(s2) VAL=0.9 FALL=1 TD=19n
+meas tran tphl_s3 TRIG v(c0) VAL=0.9 RISE=1 TD=19n TARG v(s3) VAL=0.9 FALL=1 TD=19n
+meas tran tplh_c4 TRIG v(c0) VAL=0.9 RISE=1 TD=19n TARG v(c4) VAL=0.9 RISE=1 TD=19n
+* C0 FALLS (after 30 ns edge): S0..S3 rise (tpLH), C4 falls (tpHL)
+meas tran tplh_s0 TRIG v(c0) VAL=0.9 FALL=1 TD=29n TARG v(s0) VAL=0.9 RISE=1 TD=29n
+meas tran tplh_s1 TRIG v(c0) VAL=0.9 FALL=1 TD=29n TARG v(s1) VAL=0.9 RISE=1 TD=29n
+meas tran tplh_s2 TRIG v(c0) VAL=0.9 FALL=1 TD=29n TARG v(s2) VAL=0.9 RISE=1 TD=29n
+meas tran tplh_s3 TRIG v(c0) VAL=0.9 FALL=1 TD=29n TARG v(s3) VAL=0.9 RISE=1 TD=29n
+meas tran tphl_c4 TRIG v(c0) VAL=0.9 FALL=1 TD=29n TARG v(c4) VAL=0.9 FALL=1 TD=29n
+
+* tpd,max = largest of the 10 delays above (read it from the printed list)
+set curplottitle = Madhav-2025102050-Q9-Carry-Propagation-PartI-PostLayout
+plot v(c0) v(s0)+2 v(s1)+4 v(s2)+6 v(s3)+8 v(c4)+10 xlimit 19.9n 21.2n
+set curplottitle = Madhav-2025102050-Q9-Registered-Outputs-PartI-PostLayout
+plot v(c0) v(s0)+2 v(s1)+4 v(s2)+6 v(s3)+8 v(c4)+10 xlimit 29.9n 31.2n
+.endc
+.end

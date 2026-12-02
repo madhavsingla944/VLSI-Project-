@@ -1,0 +1,128 @@
+* =====================================================================
+*  FILE : 04_cla_ab_path_pre.cir      (PRE-LAYOUT / schematic)
+*  PART I  Q6 / Q9 : is the C0 vector of Q9 really the slowest case?
+*
+*  In the C0 test (files 02, 03) only C0 changes, so Pi and Gi stay fixed
+*  and the signal path is :      C0 -> AND -> OR -> XOR(sum)
+*  When A and B change, the signal must ALSO pass the XOR of the PG block:
+*                          A/B -> XOR(Pi) -> AND -> OR -> XOR(sum)
+*  i.e. one more gate level, and both inputs of the sum XOR can change.
+*
+*  Two vectors are applied one after the other, every clock cycle:
+*     X : A = 0011 , B = 1000 , C0 = 0  ->  3 + 8     = 11 : C4=0 S=1011
+*     Y : A = 1111 , B = 1011 , C0 = 1  ->  15 + 11 + 1 = 27 : C4=1 S=1011
+*  X -> Y :  P3 falls (1 -> 0) quickly (only the PG XOR)
+*            C3 rises (0 -> 1) slowly : P2 (XOR) -> P2.G1 (AND) -> OR4
+*            S3 = P3 xor C3 should stay 1, but it first DIPS to 0 (P3 is
+*            early) and comes back to 1 only when C3 arrives  (glitch /
+*            static hazard).  The output flip-flop must wait for this.
+*  So here the critical time is when S3 comes BACK to 1.
+*
+*  Because many inputs change together, the delay is measured from the
+*  CLOCK EDGE (50 %) to the output (50 %):
+*        t_clk->out = tcq(input flip-flop) + delay of the CLA
+*  Compare it with the C0 test of file 02 :  tcq_c0 + tpd,max.
+*  The register-to-register clock limit is   Tclk >= t_clk->out,max + tsetup
+*
+*  Run : ngspice 04_cla_ab_path_pre.cir
+* =====================================================================
+.include "TSMC_180nm.txt"
+.include "NOT.cir"
+.include "and2.cir"
+.include "and3.cir"
+.include "and4.cir"
+.include "and5.cir"
+.include "or2.cir"
+.include "or3.cir"
+.include "or4.cir"
+.include "or5.cir"
+.include "xor.cir"
+.include "tspc-dff.cir"
+.include "pg_gen.cir"
+.include "carry_gen.cir"
+.include "sum_gen.cir"
+
+.param LAMBDA = 0.09u
+.param TR = 50p
+* clock period : 3 ns = slow (just measure the delays)
+*                change it to the value you want to test (e.g. fmax)
+.param T = 3n
+
+Vdd vdd gnd 1.8V
+Vclk clk gnd PULSE(0 1.8 {T-TR/2} {TR} {TR} {T/2-TR} {T})
+
+* inputs that differ between X and Y toggle every cycle
+* (value of Y during 1.5T..2.5T, 3.5T..4.5T ...  -> Y captured at edges 2T,4T,..
+*                                                   X captured at edges 3T,5T,..)
+Va0 a0d gnd 1.8
+Va1 a1d gnd 1.8
+Va2 a2d gnd PULSE(0 1.8 {1.5*T-TR/2} {TR} {TR} {T-TR} {2*T})
+Va3 a3d gnd PULSE(0 1.8 {1.5*T-TR/2} {TR} {TR} {T-TR} {2*T})
+Vb0 b0d gnd PULSE(0 1.8 {1.5*T-TR/2} {TR} {TR} {T-TR} {2*T})
+Vb1 b1d gnd PULSE(0 1.8 {1.5*T-TR/2} {TR} {TR} {T-TR} {2*T})
+Vb2 b2d gnd 0
+Vb3 b3d gnd 1.8
+Vc0 c0d gnd PULSE(0 1.8 {1.5*T-TR/2} {TR} {TR} {T-TR} {2*T})
+
+* ---------- input registers -------------------------------------------------
+Xfa0 a0d a0 clk vdd gnd ffposedge
+Xfa1 a1d a1 clk vdd gnd ffposedge
+Xfa2 a2d a2 clk vdd gnd ffposedge
+Xfa3 a3d a3 clk vdd gnd ffposedge
+Xfb0 b0d b0 clk vdd gnd ffposedge
+Xfb1 b1d b1 clk vdd gnd ffposedge
+Xfb2 b2d b2 clk vdd gnd ffposedge
+Xfb3 b3d b3 clk vdd gnd ffposedge
+Xfc0 c0d c0 clk vdd gnd ffposedge
+
+* ---------- CLA ---------------------------------------------------------------
+Xpg    a0 a1 a2 a3 b0 b1 b2 b3 p0 p1 p2 p3 g0 g1 g2 g3 vdd gnd pg_gen
+Xcarry p0 p1 p2 p3 g0 g1 g2 g3 c0 c1 c2 c3 c4 vdd gnd carry_gen
+Xsum   p0 p1 p2 p3 c0 c1 c2 c3 s0 s1 s2 s3 vdd gnd sum_gen
+
+* ---------- output registers + 20L/10L inverter loads -----------------------
+Xfs0 s0 s0q clk vdd gnd ffposedge
+Xfs1 s1 s1q clk vdd gnd ffposedge
+Xfs2 s2 s2q clk vdd gnd ffposedge
+Xfs3 s3 s3q clk vdd gnd ffposedge
+Xfc4 c4 c4q clk vdd gnd ffposedge
+Xl0 s0q_b s0q vdd gnd inv
+Xl1 s1q_b s1q vdd gnd inv
+Xl2 s2q_b s2q vdd gnd inv
+Xl3 s3q_b s3q vdd gnd inv
+Xl4 c4q_b c4q vdd gnd inv
+
+.tran 1p {14*T}
+
+* ---------- measurements ----------------------------------------------------
+.control
+run
+* clock period actually applied
+meas tran tclk TRIG v(clk) VAL=0.9 RISE=2 TARG v(clk) VAL=0.9 RISE=3
+let t10 = 10*tclk
+let t11 = 11*tclk
+
+* clock-to-output delays
+*   edge 10T (clock rise no. 10) captures Y : S3 dips and recovers, C4 rises
+*   edge 11T (clock rise no. 11) captures X : S3 dips and recovers, C4 falls
+meas tran tclk_s3_dip_XY  TRIG v(clk) VAL=0.9 RISE=10 TARG v(s3) VAL=0.9 FALL=1 TD=$&t10
+meas tran tclk_s3_ok_XY   TRIG v(clk) VAL=0.9 RISE=10 TARG v(s3) VAL=0.9 RISE=1 TD=$&t10
+meas tran tclk_c4_rise_XY TRIG v(clk) VAL=0.9 RISE=10 TARG v(c4) VAL=0.9 RISE=1 TD=$&t10
+meas tran tclk_s3_dip_YX  TRIG v(clk) VAL=0.9 RISE=11 TARG v(s3) VAL=0.9 FALL=1 TD=$&t11
+meas tran tclk_s3_ok_YX   TRIG v(clk) VAL=0.9 RISE=11 TARG v(s3) VAL=0.9 RISE=1 TD=$&t11
+meas tran tclk_c4_fall_YX TRIG v(clk) VAL=0.9 RISE=11 TARG v(c4) VAL=0.9 FALL=1 TD=$&t11
+
+* functional check : edge 11T stores Y (S3=1, C4=1), edge 12T stores X (S3=1, C4=0)
+*   (if the clock is too fast, the S3 flip-flop catches the glitch -> 0)
+let ta = 11.8*tclk
+let tb = 12.8*tclk
+meas tran s3q_after_11T FIND v(s3q) AT=$&ta     $ expected 1.8
+meas tran c4q_after_11T FIND v(c4q) AT=$&ta     $ expected 1.8
+meas tran s3q_after_12T FIND v(s3q) AT=$&tb     $ expected 1.8
+meas tran c4q_after_12T FIND v(c4q) AT=$&tb     $ expected 0
+
+let tend = 12*tclk
+set curplottitle = Madhav-2025102050-Q9-Operand-Path-PartI-PreLayout
+plot v(clk) v(p3)+2 v(c3)+4 v(s3)+6 v(c4)+8 v(s3q)+10 xlimit $&t10 $&tend
+.endc
+.end

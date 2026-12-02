@@ -1,0 +1,169 @@
+* =====================================================================
+*  FILE : 01_dff_timing_post.cir      (POST-LAYOUT / flip-flop extracted from MAGIC)
+*  PART I  Q4 : D flip-flop  clock-to-Q delay, setup time, hold time
+*
+*  METHOD (simple, no loops):
+*   Many copies of the SAME flip-flop are placed side by side.  All of them
+*   get the same clock, but each one gets its data edge at a different
+*   distance from the clock edge (written in its name, e.g. sf_80 = data
+*   falls 80 ps before the clock).  One transient run then gives the
+*   clock-to-Q delay of every copy.
+*
+*   Measured clock edge : 50 % point of the 3rd rising edge, at TE = 5 ns
+*                         (edges at 1 ns and 3 ns only initialise Q)
+*   Every Q drives one 20L/10L inverter (same load as the adder outputs).
+*
+*   tcq     : data changes 200 ps before the edge (plenty of margin)
+*   tsetup  : smallest "data-before-clock" time for which tcq is still
+*             <= 1.1 x tcq  (10 % push-out rule).  Below it tcq shoots up
+*             or Q never changes (ngspice prints "failed").
+*   thold   : smallest "data-after-clock" time for which Q still captures
+*             the right value with tcq <= 1.1 x tcq.
+*   Four tests :  sr = setup, D rises (capture 1)   sf = setup, D falls (capture 0)
+*                 hr = hold,  capture 1, D falls later
+*                 hf = hold,  capture 0, D rises later
+*   The final tsetup / thold is the WORSE (larger) of the two cases.
+*
+*  Run : ngspice 01_dff_timing_post.cir
+* =====================================================================
+.include "TSMC_180nm.txt"
+.include "NOT.cir"
+.include "dff_post.cir"
+
+.param LAMBDA = 0.09u
+.param TE = 5n        $ 50% time of the measured clock edge
+.param TR = 50p       $ rise / fall time of every source
+Vdd vdd gnd 1.8V
+
+* clock : period 2 ns, rising edges (50 %) at 1 ns, 3 ns, 5 ns
+Vclk clk gnd PULSE(0 1.8 {1n-TR/2} {TR} {TR} {1n-TR} 2n)
+
+* ---------------- SETUP, D RISES x ps BEFORE the clock edge (Q: 0 -> 1) ----------------
+Vsr_200 dsr_200 gnd PWL(0 0  {TE-200p-TR/2} 0  {TE-200p+TR/2} 1.8)
+Xsr_200 dsr_200 qsr_200 clk vdd gnd dff_post
+XLsr_200 qbsr_200 qsr_200 vdd gnd inv
+Vsr_100 dsr_100 gnd PWL(0 0  {TE-100p-TR/2} 0  {TE-100p+TR/2} 1.8)
+Xsr_100 dsr_100 qsr_100 clk vdd gnd dff_post
+XLsr_100 qbsr_100 qsr_100 vdd gnd inv
+Vsr_90 dsr_90 gnd PWL(0 0  {TE-90p-TR/2} 0  {TE-90p+TR/2} 1.8)
+Xsr_90 dsr_90 qsr_90 clk vdd gnd dff_post
+XLsr_90 qbsr_90 qsr_90 vdd gnd inv
+Vsr_80 dsr_80 gnd PWL(0 0  {TE-80p-TR/2} 0  {TE-80p+TR/2} 1.8)
+Xsr_80 dsr_80 qsr_80 clk vdd gnd dff_post
+XLsr_80 qbsr_80 qsr_80 vdd gnd inv
+Vsr_70 dsr_70 gnd PWL(0 0  {TE-70p-TR/2} 0  {TE-70p+TR/2} 1.8)
+Xsr_70 dsr_70 qsr_70 clk vdd gnd dff_post
+XLsr_70 qbsr_70 qsr_70 vdd gnd inv
+Vsr_60 dsr_60 gnd PWL(0 0  {TE-60p-TR/2} 0  {TE-60p+TR/2} 1.8)
+Xsr_60 dsr_60 qsr_60 clk vdd gnd dff_post
+XLsr_60 qbsr_60 qsr_60 vdd gnd inv
+
+* ---------------- SETUP, D FALLS x ps BEFORE the clock edge (Q: 1 -> 0) ----------------
+Vsf_200 dsf_200 gnd PWL(0 1.8  {TE-200p-TR/2} 1.8  {TE-200p+TR/2} 0)
+Xsf_200 dsf_200 qsf_200 clk vdd gnd dff_post
+XLsf_200 qbsf_200 qsf_200 vdd gnd inv
+Vsf_100 dsf_100 gnd PWL(0 1.8  {TE-100p-TR/2} 1.8  {TE-100p+TR/2} 0)
+Xsf_100 dsf_100 qsf_100 clk vdd gnd dff_post
+XLsf_100 qbsf_100 qsf_100 vdd gnd inv
+Vsf_90 dsf_90 gnd PWL(0 1.8  {TE-90p-TR/2} 1.8  {TE-90p+TR/2} 0)
+Xsf_90 dsf_90 qsf_90 clk vdd gnd dff_post
+XLsf_90 qbsf_90 qsf_90 vdd gnd inv
+Vsf_80 dsf_80 gnd PWL(0 1.8  {TE-80p-TR/2} 1.8  {TE-80p+TR/2} 0)
+Xsf_80 dsf_80 qsf_80 clk vdd gnd dff_post
+XLsf_80 qbsf_80 qsf_80 vdd gnd inv
+Vsf_70 dsf_70 gnd PWL(0 1.8  {TE-70p-TR/2} 1.8  {TE-70p+TR/2} 0)
+Xsf_70 dsf_70 qsf_70 clk vdd gnd dff_post
+XLsf_70 qbsf_70 qsf_70 vdd gnd inv
+Vsf_60 dsf_60 gnd PWL(0 1.8  {TE-60p-TR/2} 1.8  {TE-60p+TR/2} 0)
+Xsf_60 dsf_60 qsf_60 clk vdd gnd dff_post
+XLsf_60 qbsf_60 qsf_60 vdd gnd inv
+
+* ---------------- HOLD, D=1 at the edge (rose at 4 ns), FALLS x ps AFTER the edge ----------------
+Vhr_200 dhr_200 gnd PWL(0 0  {4n-TR/2} 0  {4n+TR/2} 1.8  {TE+200p-TR/2} 1.8  {TE+200p+TR/2} 0)
+Xhr_200 dhr_200 qhr_200 clk vdd gnd dff_post
+XLhr_200 qbhr_200 qhr_200 vdd gnd inv
+Vhr_70 dhr_70 gnd PWL(0 0  {4n-TR/2} 0  {4n+TR/2} 1.8  {TE+70p-TR/2} 1.8  {TE+70p+TR/2} 0)
+Xhr_70 dhr_70 qhr_70 clk vdd gnd dff_post
+XLhr_70 qbhr_70 qhr_70 vdd gnd inv
+Vhr_60 dhr_60 gnd PWL(0 0  {4n-TR/2} 0  {4n+TR/2} 1.8  {TE+60p-TR/2} 1.8  {TE+60p+TR/2} 0)
+Xhr_60 dhr_60 qhr_60 clk vdd gnd dff_post
+XLhr_60 qbhr_60 qhr_60 vdd gnd inv
+Vhr_50 dhr_50 gnd PWL(0 0  {4n-TR/2} 0  {4n+TR/2} 1.8  {TE+50p-TR/2} 1.8  {TE+50p+TR/2} 0)
+Xhr_50 dhr_50 qhr_50 clk vdd gnd dff_post
+XLhr_50 qbhr_50 qhr_50 vdd gnd inv
+Vhr_40 dhr_40 gnd PWL(0 0  {4n-TR/2} 0  {4n+TR/2} 1.8  {TE+40p-TR/2} 1.8  {TE+40p+TR/2} 0)
+Xhr_40 dhr_40 qhr_40 clk vdd gnd dff_post
+XLhr_40 qbhr_40 qhr_40 vdd gnd inv
+Vhr_30 dhr_30 gnd PWL(0 0  {4n-TR/2} 0  {4n+TR/2} 1.8  {TE+30p-TR/2} 1.8  {TE+30p+TR/2} 0)
+Xhr_30 dhr_30 qhr_30 clk vdd gnd dff_post
+XLhr_30 qbhr_30 qhr_30 vdd gnd inv
+
+* ---------------- HOLD, D=0 at the edge (fell at 4 ns), RISES x ps AFTER the edge ----------------
+Vhf_200 dhf_200 gnd PWL(0 1.8  {4n-TR/2} 1.8  {4n+TR/2} 0  {TE+200p-TR/2} 0  {TE+200p+TR/2} 1.8)
+Xhf_200 dhf_200 qhf_200 clk vdd gnd dff_post
+XLhf_200 qbhf_200 qhf_200 vdd gnd inv
+Vhf_70 dhf_70 gnd PWL(0 1.8  {4n-TR/2} 1.8  {4n+TR/2} 0  {TE+70p-TR/2} 0  {TE+70p+TR/2} 1.8)
+Xhf_70 dhf_70 qhf_70 clk vdd gnd dff_post
+XLhf_70 qbhf_70 qhf_70 vdd gnd inv
+Vhf_60 dhf_60 gnd PWL(0 1.8  {4n-TR/2} 1.8  {4n+TR/2} 0  {TE+60p-TR/2} 0  {TE+60p+TR/2} 1.8)
+Xhf_60 dhf_60 qhf_60 clk vdd gnd dff_post
+XLhf_60 qbhf_60 qhf_60 vdd gnd inv
+Vhf_50 dhf_50 gnd PWL(0 1.8  {4n-TR/2} 1.8  {4n+TR/2} 0  {TE+50p-TR/2} 0  {TE+50p+TR/2} 1.8)
+Xhf_50 dhf_50 qhf_50 clk vdd gnd dff_post
+XLhf_50 qbhf_50 qhf_50 vdd gnd inv
+Vhf_40 dhf_40 gnd PWL(0 1.8  {4n-TR/2} 1.8  {4n+TR/2} 0  {TE+40p-TR/2} 0  {TE+40p+TR/2} 1.8)
+Xhf_40 dhf_40 qhf_40 clk vdd gnd dff_post
+XLhf_40 qbhf_40 qhf_40 vdd gnd inv
+Vhf_30 dhf_30 gnd PWL(0 1.8  {4n-TR/2} 1.8  {4n+TR/2} 0  {TE+30p-TR/2} 0  {TE+30p+TR/2} 1.8)
+Xhf_30 dhf_30 qhf_30 clk vdd gnd dff_post
+XLhf_30 qbhf_30 qhf_30 vdd gnd inv
+
+* stop before the next clock edge (7 ns)
+.tran 1p 6.8n
+
+.control
+run
+echo
+echo "---------- tcq of every copy : TRIG = clock edge at 5 ns (50%), TARG = Q (50%)"
+echo "---------- (failed = Q never changed = data was NOT captured)"
+meas tran sr_200 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsr_200) VAL=0.9 RISE=1 TD=4.9n
+meas tran sr_100 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsr_100) VAL=0.9 RISE=1 TD=4.9n
+meas tran sr_90 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsr_90) VAL=0.9 RISE=1 TD=4.9n
+meas tran sr_80 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsr_80) VAL=0.9 RISE=1 TD=4.9n
+meas tran sr_70 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsr_70) VAL=0.9 RISE=1 TD=4.9n
+meas tran sr_60 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsr_60) VAL=0.9 RISE=1 TD=4.9n
+meas tran sf_200 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsf_200) VAL=0.9 FALL=1 TD=4.9n
+meas tran sf_100 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsf_100) VAL=0.9 FALL=1 TD=4.9n
+meas tran sf_90 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsf_90) VAL=0.9 FALL=1 TD=4.9n
+meas tran sf_80 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsf_80) VAL=0.9 FALL=1 TD=4.9n
+meas tran sf_70 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsf_70) VAL=0.9 FALL=1 TD=4.9n
+meas tran sf_60 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qsf_60) VAL=0.9 FALL=1 TD=4.9n
+meas tran hr_200 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhr_200) VAL=0.9 RISE=1 TD=4.9n
+meas tran hr_70 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhr_70) VAL=0.9 RISE=1 TD=4.9n
+meas tran hr_60 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhr_60) VAL=0.9 RISE=1 TD=4.9n
+meas tran hr_50 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhr_50) VAL=0.9 RISE=1 TD=4.9n
+meas tran hr_40 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhr_40) VAL=0.9 RISE=1 TD=4.9n
+meas tran hr_30 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhr_30) VAL=0.9 RISE=1 TD=4.9n
+meas tran hf_200 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhf_200) VAL=0.9 FALL=1 TD=4.9n
+meas tran hf_70 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhf_70) VAL=0.9 FALL=1 TD=4.9n
+meas tran hf_60 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhf_60) VAL=0.9 FALL=1 TD=4.9n
+meas tran hf_50 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhf_50) VAL=0.9 FALL=1 TD=4.9n
+meas tran hf_40 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhf_40) VAL=0.9 FALL=1 TD=4.9n
+meas tran hf_30 TRIG v(clk) VAL=0.9 RISE=3 TARG v(qhf_30) VAL=0.9 FALL=1 TD=4.9n
+
+* nominal clock-to-Q delays (data 200 ps early = no timing stress)
+let tcq_lh = sr_200
+let tcq_hl = sf_200
+* 10 % push-out limits used to decide setup and hold
+let limit_lh = 1.1*tcq_lh
+let limit_hl = 1.1*tcq_hl
+echo
+echo "---------- compare each tcq above with these limits"
+print tcq_lh tcq_hl limit_lh limit_hl
+
+set curplottitle = Madhav-2025102050-Q4-DFF-Setup-PartI-PostLayout
+plot v(clk) v(dsf_100)+2 v(qsf_100)+2 v(dsf_80)+4 v(qsf_80)+4 v(dsf_60)+6 v(qsf_60)+6 xlimit 4.5n 6n
+set curplottitle = Madhav-2025102050-Q4-DFF-Hold-PartI-PostLayout
+plot v(clk) v(dhf_60)+2 v(qhf_60)+2 v(dhf_50)+4 v(qhf_50)+4 v(dhf_40)+6 v(qhf_40)+6 xlimit 4.5n 6n
+.endc
+.end

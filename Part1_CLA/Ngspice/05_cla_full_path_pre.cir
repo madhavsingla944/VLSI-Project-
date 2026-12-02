@@ -1,0 +1,67 @@
+* Schematic reference for the full-layout A0-to-C4 test.
+.include "TSMC_180nm.txt"
+.include "NOT.cir"
+.include "and2.cir"
+.include "and3.cir"
+.include "and4.cir"
+.include "and5.cir"
+.include "or2.cir"
+.include "or3.cir"
+.include "or4.cir"
+.include "or5.cir"
+.include "xor.cir"
+.include "tspc-dff.cir"
+.include "pg_gen.cir"
+.include "carry_gen.cir"
+.include "sum_gen.cir"
+.param LAMBDA=0.09u
+Xfa0 a0d a0 clk vdd gnd ffposedge
+Xfa1 a1d a1 clk vdd gnd ffposedge
+Xfa2 a2d a2 clk vdd gnd ffposedge
+Xfa3 a3d a3 clk vdd gnd ffposedge
+Xfb0 b0d b0 clk vdd gnd ffposedge
+Xfb1 b1d b1 clk vdd gnd ffposedge
+Xfb2 b2d b2 clk vdd gnd ffposedge
+Xfb3 b3d b3 clk vdd gnd ffposedge
+Xfc0 c0d c0 clk vdd gnd ffposedge
+
+* ---------- CLA ---------------------------------------------------------------
+Xpg    a0 a1 a2 a3 b0 b1 b2 b3 p0 p1 p2 p3 g0 g1 g2 g3 vdd gnd pg_gen
+Xcarry p0 p1 p2 p3 g0 g1 g2 g3 c0 c1 c2 c3 c4 vdd gnd carry_gen
+Xsum   p0 p1 p2 p3 c0 c1 c2 c3 s0 s1 s2 s3 vdd gnd sum_gen
+
+* ---------- output registers + 20L/10L inverter loads -----------------------
+Xfs0 s0 s0q clk vdd gnd ffposedge
+Xfs1 s1 s1q clk vdd gnd ffposedge
+Xfs2 s2 s2q clk vdd gnd ffposedge
+Xfs3 s3 s3q clk vdd gnd ffposedge
+Xfc4 c4 c4q clk vdd gnd ffposedge
+Xl0 s0q_b s0q vdd gnd inv
+Xl1 s1q_b s1q vdd gnd inv
+Xl2 s2q_b s2q vdd gnd inv
+Xl3 s3q_b s3q vdd gnd inv
+Xl4 c4q_b c4q vdd gnd inv
+
+* A=0 -> 1, B=15, Cin=0 sensitizes G0 through the upper carry terms.
+Vdd vdd 0 1.8
+Vclk clk 0 PULSE(0 1.8 4.975n 50p 50p 2.45n 5n)
+Va0 a0d 0 PWL(0 0 7.475n 0 7.525n 1.8)
+Va1 a1d 0 0
+Va2 a2d 0 0
+Va3 a3d 0 0
+Vb0 b0d 0 1.8
+Vb1 b1d 0 1.8
+Vb2 b2d 0 1.8
+Vb3 b3d 0 1.8
+Vc0 c0d 0 0
+.tran 3p 35n
+.control
+run
+meas tran tpd_a0_c4 TRIG v(a0) VAL=0.9 RISE=1 TD=10n TARG v(c4) VAL=0.9 RISE=1 TD=10n
+meas tran carry_before FIND v(c4q) AT=12n
+meas tran carry_after FIND v(c4q) AT=17n
+meas tran i_avg AVG i(Vdd) FROM=10n TO=30n
+set curplottitle = Madhav-2025102050-Q9-A0-to-C4-PartI-PreLayout
+plot v(clk) v(a0)+2 v(c4)+4 v(c4q)+6
+.endc
+.end
