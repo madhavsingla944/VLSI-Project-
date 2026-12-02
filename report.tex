@@ -1,5 +1,5 @@
 % =====================================================================
-%  VLSI Design Course Project -- Part I : 4-bit Carry Look-Ahead Adder
+%  VLSI Design Course Project : 4-bit Carry Look-Ahead Adder
 %  Compile with:  pdflatex report.tex   (run twice for references)
 %  Figures are stored in Part1_CLA/Results/{ngspice,magic}/
 %  A missing figure does not stop compilation: a grey box is printed instead.
@@ -58,7 +58,7 @@
 
 \pagestyle{fancy}
 \fancyhf{}
-\lhead{\small VLSI Design Project -- Part I}
+\lhead{\small VLSI Design Project}
 \rhead{\small \myname\ (\myroll)}
 \cfoot{\thepage}
 
@@ -67,11 +67,11 @@
 \begin{titlepage}
 \centering
 \vspace*{2.5cm}
-{\LARGE\bfseries 4-bit Carry Look-Ahead Adder\par}
+{\LARGE\bfseries 4-bit Carry Look-Ahead and 8-bit SIMD Adders\par}
 \vspace{0.4cm}
 {\large Transistor-level design, NGSPICE simulation and MAGIC layout\par}
 \vspace{0.3cm}
-{\large VLSI Design Course Project -- Part I\par}
+{\large VLSI Design Course Project\par}
 \vspace{2cm}
 {\Large \myname\par}
 \vspace{0.2cm}
@@ -80,6 +80,9 @@
 {\large \texttt{\myemail}\par}
 \vspace{0.2cm}
 {\large IIIT Hyderabad\par}
+\vspace{0.4cm}
+{\small Project repository\par}
+{\small\url{https://github.com/madhavsingla944/VLSI-Project-}\par}
 \vspace{2cm}
 
 \begin{minipage}{0.85\textwidth}
@@ -94,7 +97,7 @@ Clock (TSPC) topology. The combinational part has three blocks: a
 propagate/generate (PG) block, a carry look-ahead block and a sum block.
 Every gate and every block was simulated in NGSPICE, laid out in MAGIC,
 extracted and simulated again and then compared with pre-simulation 
-results. 
+results. Two CLA blocks were then combined into an 8-bit SIMD adder. Both designs were tested in Verilog and on the FPGA.
 \end{minipage}
 
 \vfill
@@ -183,6 +186,14 @@ statement. For correct operation the clock period must satisfy
 \caption{Proposed three-stage structure: input flip-flops, CLA logic (PG, carry look-ahead, sum) and output flip-flops.}
 \label{fig:arch}
 \end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\linewidth]{Part1_CLA/Results/cla-circuit.jpg}
+\caption{Gate-level diagram of the 4-bit carry look-ahead adder.}
+\label{fig:cla-circuit}
+\end{figure}
+
 
 Every sum output also drives a minimum inverter ($W_p/W_n=20\lam/10\lam$,
 $L=2\lam$), as asked in the problem. The D input of the output flip-flop is
@@ -281,6 +292,30 @@ needed):
 Data is accepted only at the rising edge, so the circuit works as a
 positive-edge D flip-flop.
 
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/Legends.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/not.png}\caption{Stick diagram legend and inverter.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/nand 2.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/nor 2.png}\caption{Stick diagrams of the 2-input NAND and NOR cores. An output inverter gives AND and OR.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/nand 3.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/nor 3.png}\caption{Stick diagrams of the 3-input NAND and NOR cores. An output inverter gives AND and OR.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/nand 4.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/nor 4 .png}\caption{Stick diagrams of the 4-input NAND and NOR cores. An output inverter gives AND and OR.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/nand 5.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/nor 5.png}\caption{Stick diagrams of the 5-input NAND and NOR cores. An output inverter gives AND and OR.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/stick/xor.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Ngspice/p1_Q2_tspc_dff_transistor_schematic.png}\caption{XOR stick diagram and transistor schematic of the TSPC flip-flop.}\end{figure}
 \subsection{Adder blocks}
 \begin{itemize}
   \item \textbf{PG block:} for each bit one AND2 ($g_i$), two inverters
@@ -454,15 +489,7 @@ All times are measured at the $50\%$ point ($0.9$\,V). Clock and data edges are 
         clock edge (same criterion). A negative value means $D$ may change even
         a little before the edge.
 \end{itemize}
-Four copies of the flip-flop are simulated together: $D$ rising and $D$
-falling for setup, capture~1 and capture~0 for hold. The first clock edge
-(2\,ns) loads the opposite value and the second edge (6\,ns) is measured.
-Instead of trial and error, the NGSPICE control script uses \emph{bisection}:
-it starts from a window where one end fails and the other passes, simulates
-the middle point, keeps the half that contains the boundary, and repeats 15
-times, which gives a resolution of about 0.06\,ps. The numerical results
-are given in Table~\ref{tab:pre_dff}.
-
+The clock edge at 5 ns is used after two initialisation edges. Separate copies of the flip-flop sample data at different offsets. The smallest passing offset on the timing grid is used for setup and hold.
 % ---------------------------------------------------------------- PG
 \subsection{Propagate/generate (PG) block}
 For every bit the block makes $p_i=a_i\oplus b_i$ and $g_i=a_i b_i$
@@ -524,8 +551,7 @@ XORs. The output changes from $S=1111$, $c_4=0$ to $S=0000$, $c_4=1$.
 \paragraph{Measurement.} The delay is measured from the $50\%$ point of $c_0$
 (the output of the $c_0$ flip-flop) to the $50\%$ point of each output, using
 the NGSPICE \texttt{.meas} command, once for the rising and once for the
-falling transition of $c_0$. The two waveforms are shown in
-Figs.~\ref{fig:sim_tfall} and~\ref{fig:sim_trise}.
+falling transition of $c_0$. 
 
 
 
@@ -539,41 +565,14 @@ This section collects the numerical results of the NGSPICE simulations of
 Section~\ref{sec:ngspice}.
 
 \subsection{D flip-flop timing}
+The rising and falling clock-to-Q delays are 89.2 and 139.4 ps. The worst passing setup and hold offsets are 80 and 50 ps.
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/tcq pre.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/tcq terminal pre.png}\caption{Pre-layout clock-to-Q measurement.}\end{figure}
 
-\begin{table}[H]
-\centering
-\caption{D flip-flop timing, pre-layout.}
-\label{tab:pre_dff}
-\begin{tabular}{lc}
-\toprule
-Parameter & Pre-layout\\
-\midrule
-$t_{cq}$ ($Q$ rising)   & 92.6 ps \\
-$t_{cq}$ ($Q$ falling)  & 145.7 ps \\
-$t_{setup}$ ($D$ rising)  & $-14.6$ ps \\
-$t_{setup}$ ($D$ falling) & 76.4 ps \\
-$t_{hold}$ (capture 1)  & $-47.2$ ps \\
-$t_{hold}$ (capture 0)  & 48.7 ps \\
-\midrule
-\rowcolor{gray!12}\textbf{$t_{cq}$ (worst)}    & \textbf{145.7 ps} \\
-\rowcolor{gray!12}\textbf{$t_{setup}$ (worst)} & \textbf{76.4 ps} \\
-\rowcolor{gray!12}\textbf{$t_{hold}$ (worst)}  & \textbf{48.7 ps} \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{Why some values are negative.} In the TSPC flip-flop a rising $D$
-only has to discharge node $x$ through one NMOS. This is fast, so $D$ may rise
-even a few ps after the clock edge and still be captured (negative setup). In
-the same way, a falling $D$ after the edge cannot disturb a stored 1, because
-the PMOS M2 is already off (negative hold). The worst cases are $D$ falling
-(setup) and capture 0 (hold), and these are the values used later.
-
-\onefig{0.7\textwidth}{ngspice/p1_tcq_pre.png}{NGSPICE terminal output: pre-layout clock-to-Q delay $t_{cq}$.}{fig:term_tcq_pre}
-
-\onefig{0.7\textwidth}{ngspice/p1_tsu_pre.png}{NGSPICE terminal output: pre-layout setup time $t_{setup}$.}{fig:term_tsu_pre}
-
-\onefig{0.7\textwidth}{ngspice/p1_thold_pre.png}{NGSPICE terminal output: pre-layout hold time $t_{hold}$.}{fig:term_thold_pre}
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/tsu,th pre.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/tsu,th terminal pre.png}\caption{Pre-layout setup and hold measurements.}\end{figure}
 
 \subsection{Block delays}
 For every block the worst propagation delay of each output was found over all
@@ -642,68 +641,17 @@ The test vector is $A=1111$, $B=0000$ with $c_0$ toggling
 Output & $c_0: 0\to1$ & $c_0: 1\to0$\\
 \midrule
 $s_0$ ($t_{pHL}$ / $t_{pLH}$) & 88.5 & 121.7\\
-$s_1$ ($t_{pHL}$ / $t_{pLH}$) & 312.9 & 380.9\\
-$s_2$ ($t_{pHL}$ / $t_{pLH}$) & 357.6 & 460.6\\
-$s_3$ ($t_{pHL}$ / $t_{pLH}$) & 413.9 & \textbf{543.8}\\
-$c_4$ ($t_{pLH}$ / $t_{pHL}$) & 375.8 & 499.6\\
+$s_1$ ($t_{pHL}$ / $t_{pLH}$) & 312.7 & 380.8\\
+$s_2$ ($t_{pHL}$ / $t_{pLH}$) & 357.5 & 460.5\\
+$s_3$ ($t_{pHL}$ / $t_{pLH}$) & 413.7 & \textbf{543.7}\\
+$c_4$ ($t_{pLH}$ / $t_{pHL}$) & 375.7 & 499.5\\
 \midrule
-\rowcolor{gray!12}\multicolumn{2}{l}{\textbf{$t_{pd,max}$ pre-layout} (slowest: $s_3$, $t_{pLH}$)} & \textbf{543.8 ps}\\
+\rowcolor{gray!12}\multicolumn{2}{l}{\textbf{$t_{pd,max}$ pre-layout} (slowest: $s_3$, $t_{pLH}$)} & \textbf{543.7 ps}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\onefig{0.7\textwidth}{ngspice/p1_crit_pre.png}{NGSPICE terminal output: pre-layout critical-path delays ($A=1111$, $B=0000$, $c_0$ toggling).}{fig:term_crit_pre}
-
-
-\subsection{Maximum clock frequency and power}
-The maximum clock frequency uses $f_{max}=1/(t_{pd,max}+t_{setup}+t_{hold})$,
-with $T_{min}=543.8+76.4+48.7=668.9\ps$. The average power was measured over
-10 clock cycles with the 16 test vectors applied, at this frequency.
-
-\begin{table}[H]
-\centering
-\caption{Maximum clock frequency and power, pre-layout.}
-\label{tab:pre_fmaxpower}
-\begin{tabular}{lc}
-\toprule
-Quantity & Pre-layout\\
-\midrule
-$1/(t_{pd,max}+t_{setup}+t_{hold})$ (formula) & 1.495 GHz\\
-\midrule
-$P_{avg}$ at 1.495 GHz & 5.061 mW\\
-$t_{pd,max}$ & 543.8 ps\\
-PDP $=P_{avg}\times t_{pd,max}$ & 2.752 pJ\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{All pre-layout values}
-
-\begin{table}[H]
-\centering
-\caption{Summary of all pre-layout values.}
-\label{tab:pre_all}
-\begin{tabular}{lc}
-\toprule
-Quantity & Pre-layout\\
-$t_{cq}$ (worst) & 145.7 ps\\
-$t_{setup}$ (worst) & 76.4 ps\\
-$t_{hold}$ (worst) & 48.7 ps\\
-\midrule
-PG block worst delay & 142.5 ps\\
-Carry block worst delay & 434.4 ps\\
-Sum block worst delay & 142.5 ps\\
-\midrule
-$t_{pd,max}$ (A=1111, B=0000, $c_0$ toggling) & 543.8 ps\\
-$f_{max}=1/(t_{pd,max}+t_{setup}+t_{hold})$ & 1.495 GHz\\
-\midrule
-$P_{avg}$ at $f_{max}$ & 5.061 mW\\
-PDP $=P_{avg}\times t_{pd,max}$ & 2.752 pJ\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-% =====================================================================
+The slowest output for this vector is $s_3$ on the falling carry-input edge. The registered timing and power results are collected in the comparison below.
 \section{MAGIC Layouts}
 \label{sec:layout}
 
@@ -831,7 +779,7 @@ Block layouts: horizontal metal2 track pitch & 9 & 0.81\\
 Each layout was extracted in MAGIC (\texttt{extract all}, then
 \texttt{ext2spice} with \texttt{cthresh 0} and \texttt{scale off}).
 The extracted netlist contains the transistors with their real diffusion
-areas and perimeters, plus all wiring capacitances.The model names \texttt{nfet}/\texttt{pfet} are renamed to
+areas and perimeters, plus all wiring capacitances. The model names \texttt{nfet}/\texttt{pfet} are renamed to
 \texttt{CMOSN}/\texttt{CMOSP}.
 
 
@@ -885,74 +833,23 @@ All 16 results of the complete adder are correct after layout
 outputs.
 
 % =====================================================================
-\section{Pre-Layout vs Post-Layout Comparison}
-\label{sec:compare}
+\section{Pre-Layout vs Post-Layout Comparison}\label{sec:compare}
+\begin{table}[H]\centering\caption{Flip-flop timing with the reference inverter load.}\begin{tabular}{lcc}\toprule
+Measurement (ps) & Pre-layout & Post-layout\\\midrule
+Clock-to-Q, rising & 89.2 & 94.4\\
+Clock-to-Q, falling & 139.4 & 145.3\\
+Setup, worst passing offset & 80 & 90\\
+Hold, worst passing offset & 50 & 50\\
+\bottomrule\end{tabular}\end{table}
+The falling-data setup test passes at 80 ps before layout and 90 ps after layout. Reducing either offset by 10 ps takes clock-to-Q beyond the 10\% limit. For hold, 50 ps passes and 40 ps fails when capturing zero.
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/tcq-post.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/tcq terminal ss post.png}\caption{Extracted flip-flop clock-to-Q measurement.}\end{figure}
 
-The extracted netlists of the flip-flop and of the three blocks were connected
-in the same way as the schematic, and every simulation was repeated. The
-results are compared in Table~\ref{tab:prepost}.
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/th,tsu post.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/th,tsu terminal post.png}\caption{Extracted flip-flop setup and hold measurements.}\end{figure}
 
-\begin{table}[H]
-\centering
-\caption{Schematic (pre-layout) vs post-layout results of the complete design.}
-\label{tab:prepost}
-\begin{tabular}{lccc}
-\toprule
-Quantity & Pre-layout & Post-layout & Change\\
-\midrule
-Functional test, 16 vectors at $T_{clk}=5$\,ns & all correct & all correct & --\\
-Block tests (exhaustive) & 0 errors & 0 errors & --\\
-\midrule
-$t_{cq}$ (worst) & 145.7 ps & 153.0 ps & +5.0\%\\
-$t_{setup}$ (worst) & 76.4 ps & 80.4 ps & +5.2\%\\
-$t_{hold}$ (worst) & 48.7 ps & 50.2 ps & +3.1\%\\
-\midrule
-PG block worst delay & 142.5 ps & 205.9 ps & +44.5\%\\
-Carry block worst delay & 434.4 ps & 545.1 ps & +25.5\%\\
-Sum block worst delay & 142.5 ps & 193.1 ps & +35.6\%\\
-\midrule
-$t_{pd,max}$ (Q9 vector) & 543.8 ps & 701.3 ps & +29.0\%\\
-$f_{max}=1/(t_{pd,max}+t_{setup}+t_{hold})$ & 1.495 GHz & 1.202 GHz & $-19.6\%$\\
-$1/(t_{cq}+t_{pd,max}+t_{setup})$ & 1.306 GHz & 1.070 GHz & $-18.1\%$\\
-Highest working $f_{clk}$ (simulated) & 1.137 GHz & 0.829 GHz & $-27.1\%$\\
-\midrule
-$P_{avg}$ at $f_{max}$ & 5.061 mW & 5.164 mW & +2.0\%\\
-PDP $=P_{avg}\times t_{pd,max}$ & 2.752 pJ & 3.622 pJ & +31.6\%\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{D flip-flop timing}
-\begin{table}[H]
-\centering
-\caption{D flip-flop timing, pre-layout vs post-layout (values from the NGSPICE timing decks).}
-\label{tab:dff}
-\begin{tabular}{lcc c}
-\toprule
-Parameter & Pre-layout & Post-layout & Change\\
-\midrule
-$t_{cq}$ ($Q$ rising)   & 92.6 ps  & 98.9 ps  & +6.8\% \\
-$t_{cq}$ ($Q$ falling)  & 145.7 ps & 153.0 ps & +5.0\% \\
-$t_{setup}$ ($D$ rising)  & $-14.6$ ps & $-12.9$ ps & -- \\
-$t_{setup}$ ($D$ falling) & 76.4 ps  & 80.4 ps  & +5.2\% \\
-$t_{hold}$ (capture 1)  & $-47.2$ ps & $-47.7$ ps & -- \\
-$t_{hold}$ (capture 0)  & 48.7 ps  & 50.2 ps  & +3.1\% \\
-\midrule
-\rowcolor{gray!12}\textbf{$t_{cq}$ (worst)}    & \textbf{145.7 ps} & \textbf{153.0 ps} & +5.0\% \\
-\rowcolor{gray!12}\textbf{$t_{setup}$ (worst)} & \textbf{76.4 ps}  & \textbf{80.4 ps}  & +5.2\% \\
-\rowcolor{gray!12}\textbf{$t_{hold}$ (worst)}  & \textbf{48.7 ps}  & \textbf{50.2 ps}  & +3.1\% \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\onefig{0.7\textwidth}{magic/p1_tcq_post.png}{NGSPICE terminal output: post-layout clock-to-Q delay $t_{cq}$.}{fig:term_tcq_post}
-
-\onefig{0.7\textwidth}{magic/p1_tsu_post.png}{NGSPICE terminal output: post-layout setup time $t_{setup}$.}{fig:term_tsu_post}
-
-\onefig{0.7\textwidth}{magic/p1_thold_post.png}{NGSPICE terminal output: post-layout hold time $t_{hold}$.}{fig:term_thold_post}
-
-
-\subsection{Block delays}
 \subsection{Schematic vs post-layout block delays}
 For every block the worst propagation delay of each output was found over all
 input transitions of the exhaustive test. Each output is loaded with a
@@ -1026,121 +923,203 @@ Test vector: $A=1111$, $B=0000$, $c_0$ toggling (see Section~\ref{sec:ngspice}).
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}
 Output & pre & post & pre & post\\
 \midrule
-$s_0$ ($t_{pHL}$ / $t_{pLH}$) & 88.5 & 133.0 & 121.7 & 151.6\\
-$s_1$ ($t_{pHL}$ / $t_{pLH}$) & 312.9 & 422.4 & 380.9 & 513.1\\
-$s_2$ ($t_{pHL}$ / $t_{pLH}$) & 357.6 & 463.4 & 460.6 & 597.2\\
-$s_3$ ($t_{pHL}$ / $t_{pLH}$) & 413.9 & 499.3 & \textbf{543.8} & 670.1\\
-$c_4$ ($t_{pLH}$ / $t_{pHL}$) & 375.8 & 578.3 & 499.6 & \textbf{701.3}\\
+$s_0$ ($t_{pHL}$ / $t_{pLH}$) & 88.5 & 133.0 & 121.7 & 151.5\\
+$s_1$ ($t_{pHL}$ / $t_{pLH}$) & 312.7 & 422.3 & 380.8 & 513.0\\
+$s_2$ ($t_{pHL}$ / $t_{pLH}$) & 357.5 & 463.3 & 460.5 & 597.1\\
+$s_3$ ($t_{pHL}$ / $t_{pLH}$) & 413.7 & 499.2 & \textbf{543.7} & 670.0\\
+$c_4$ ($t_{pLH}$ / $t_{pHL}$) & 375.7 & 578.2 & 499.5 & \textbf{701.3}\\
 \midrule
-\rowcolor{gray!12}\multicolumn{3}{l}{\textbf{$t_{pd,max}$ pre-layout} (slowest: $s_3$, $t_{pLH}$)} & \multicolumn{2}{c}{\textbf{543.8 ps}}\\
+\rowcolor{gray!12}\multicolumn{3}{l}{\textbf{$t_{pd,max}$ pre-layout} (slowest: $s_3$, $t_{pLH}$)} & \multicolumn{2}{c}{\textbf{543.7 ps}}\\
 \rowcolor{gray!12}\multicolumn{3}{l}{\textbf{$t_{pd,max}$ post-layout} (slowest: $c_4$, $t_{pHL}$)} & \multicolumn{2}{c}{\textbf{701.3 ps}}\\
 \bottomrule
 \end{tabular}
 \end{table}
+For the carry-input test, the slowest output changes from $s_3$ to $c_4$ after extraction. A changing operand can also change the propagate signals. For example, the transition from $(A,B,c_0)=(3,8,0)$ to $(15,11,1)$ leaves $s_3$ high in both sums. It briefly falls while the carry settles. From the launching clock edge to the final rising edge of $s_3$, the delay is 1011.1 ps before layout and 1392.4 ps after block extraction.
 
-\onefig{0.7\textwidth}{magic/p1_crit_post.png}{NGSPICE terminal output: post-layout critical-path delays ($A=1111$, $B=0000$, $c_0$ toggling).}{fig:term_crit_post}
+A separate measurement from $a_0$ to $c_4$ gives 585.8 ps before layout and 3169.1 ps in the complete extracted layout. This path includes the routed operand and carry logic. In the complete routed test, $A$ alternates between 0 and 1 with $B=15$ and $c_0=0$. The five registered output bits should alternate between 01111 and 10000. Sampling each bit at 85\% of the cycle for nine consecutive results gives a pass at 3.281 ns (304.8 MHz) and a failure at 3.273 ns. The voltage limits are 0.18 V for low and 1.62 V for high. At the passing period the average supply power over ten cycles is 1.312 mW, giving a PDP of 4.16 pJ for the measured operand path. This bound applies to this operand transition. The separate full-layout carry-input test did not produce all expected output transitions. The Q9 carry delays and the clock and power table below therefore refer to the connected extracted blocks.
 
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/p1_Q9_post_layout_operand_path.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/p1_Q9_post_layout_operand_path_and_pre_layout_a0_to_c4.png}\caption{Operand transitions in the registered CLA timing test.}\end{figure}
 
-\paragraph{Extra check: other input transitions.} As a check, every single
-input ($a_0..a_3$, $b_0..b_3$, $c_0$) was toggled in both directions from all
-32 base vectors with $P=1111$. A path that starts at $A$ or $B$ also goes
-through the PG block, so it is longer than the $c_0$ path. The slowest one
-found is $b_2: 1\to0$ with $A=1011$, $c_0=1$, measured to $s_3$:
-\begin{itemize}
-  \item pre-layout: $779.9\ps$;
-  \item post-layout: $1057.4\ps$ (for the mirrored vector $a_2: 1\to0$, $B=1011$).
-\end{itemize}
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/p1_Q9_pre_layout_operand_path.png}\caption{Operand transitions in the registered CLA timing test.}\end{figure}
 
-\subsection{Maximum clock frequency}
-\label{sec:fmax}
-\paragraph{Post-layout} Finding $f_{max}=\dfrac{1}{t_{pd,max}+t_{setup}+t_{hold}}$
-from the post-layout values.
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/p1_Q9_full_post_layout_a0_to_c4_measurements.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/p1_Q9_full_post_layout_a0_to_c4_waveform.png}\caption{Complete extracted layout, operand-to-carry measurement.}\end{figure}
+\subsection{Maximum clock frequency and power (Q10--Q11)}
+\begin{table}[H]\centering\caption{Clock period, frequency and average supply power.}\begin{tabular}{lcc}\toprule
+Measurement & Pre-layout & Post-layout\\\midrule
+Q9 carry delay (ps) & 543.7 & 701.3\\
+Q10 formula period (ps) & 673.7 & 841.3\\
+Q10 formula frequency (GHz) & 1.484 & 1.189\\
+Power at formula frequency (mW) & 3.089 & 2.997\\
+PDP at formula frequency (pJ) & 1.680 & 2.102\\
+Tested working period (ps) & 1091.1 & 1482.4\\
+Tested working frequency (MHz) & 916.51 & 674.58\\
+Power at working frequency (mW) & 1.995 & 1.780\\
+PDP at working frequency (pJ) & 1.085 & 1.249\\
+\bottomrule\end{tabular}\end{table}
+The Q10 formula adds carry delay, setup and hold. At that period the registered carry stays high on two successive samples when it should alternate. For the block-extracted circuit, allowing 1392.4 ps for the clock-to-output path and 90 ps for setup gives 1482.4 ps. The registered sum and carry then alternate correctly for the carry-input test. The complete routed layout has a longer operand path, so this clock rate applies only to the block-extracted test. Power is averaged over ten cycles and PDP is average power times the Q9 carry delay.
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/p1_Q10_post_layout_registered_outputs_and_critical_path.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/p1_Q10_pre_layout_registered_outputs_and_critical_path.png}\caption{Registered outputs and timing measurements at the selected clock period.}\end{figure}
 
-\paragraph{Calculations}
-\begin{align*}
-  \text{post-layout: }\; T_{min} &= 701.3 + 80.4 + 50.2 = 831.9\ps
-  &\Rightarrow\; f_{max} &= \frac{1}{831.9\ps} = \mathbf{1.202\,GHz}\\
-  \text{pre-layout: }\; T_{min} &= 543.8 + 76.4 + 48.7 = 668.9\ps
-  &\Rightarrow\; f_{max} &= \frac{1}{668.9\ps} = 1.495\,\text{GHz}
-\end{align*}
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/power pre.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part1_CLA/Results/ngspice/power post.png}\caption{Supply power before and after extraction.}\end{figure}
+\clearpage\section{Part II: SIMD-Reconfigurable 8-bit Adder}
+\subsection{Adder and carry-gating cell (Q1--Q2)}
+The lower CLA adds bits 0 to 3 with the external carry. Its carry $C_L$ is available in both modes. The upper CLA receives $C_L\,\overline{M}$, where $M$ is the mode input. With $M=0$ the two blocks add one 8-bit word. With $M=1$ the upper carry input is zero and the two nibbles add independently. The direct baseline connects $C_L$ straight to the upper CLA.
 
+For example, $0\mathrm{F}_{16}+01_{16}$ gives $10_{16}$ in wide mode and $00_{16}$ in split mode. The lower carry stays high in both. The carry cell uses an inverter on $M$, a two-input NAND and an output inverter. The inverter widths are 1.8 and 0.9 $\mu$m for PMOS and NMOS. Each series NMOS in the NAND is 1.8 $\mu$m wide. All channel lengths are 0.18 $\mu$m. The registered design samples the operands, carry and mode together and captures the result at the next rising edge.
 
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/magic/carry_gate.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/magic/carrygate_post.png}\caption{Carry-gating cell layout and extracted simulation.}\end{figure}
 
-\begin{table}[H]
-\centering
-\caption{Maximum clock frequency.}
-\label{tab:fmax}
-\begin{tabular}{lcc}
-\toprule
-Definition & Pre-layout & Post-layout\\
-\midrule
-$1/(t_{pd,max}+t_{setup}+t_{hold})$ & 1.495 GHz & \textbf{1.202 GHz}\\
-\bottomrule
-\end{tabular}
-\end{table}
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/magic/baseline_adder.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/magic/baseline_post.png}\caption{Direct 8-bit adder layout and extracted simulation.}\end{figure}
 
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/magic/simd_adder.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/magic/simd_adder_post.png}\caption{SIMD adder layout and extracted simulation.}\end{figure}
 
-\subsection{Power}
-The average power is
-\begin{equation}
-  P_{avg} = \frac{V_{DD}}{T}\int_{T_1}^{T_2} I_{V_{DD}}(t)\,dt ,
-\end{equation}
-taken over $T=T_2-T_1=10$ clock cycles while the 16 test vectors are applied,
-with the clock at $f_{max}$. The supply charge is measured with the NGSPICE
-\texttt{.meas} command (\texttt{INTEG} of the supply current) and the
-power--delay product is $P_{avg}\times t_{pd,max}$.
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/magic/registered_simd.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/magic/registered_simd_post.png}\caption{Registered SIMD adder layout and extracted simulation.}\end{figure}
 
-\begin{table}[H]
-\centering
-\caption{Average power and power-delay product at $f_{max}$.}
-\label{tab:power}
-\begin{tabular}{lcc}
-\toprule
-Quantity & Pre-layout & Post-layout\\
-\midrule
-Clock frequency used ($f_{max}$ of Q10) & 1.495 GHz & 1.202 GHz\\
-$P_{avg}$ & 5.061 mW & \textbf{5.164 mW}\\
-$t_{pd,max}$ & 543.8 ps & 701.3 ps\\
-PDP $=P_{avg}\times t_{pd,max}$ & 2.752 pJ & \textbf{3.622 pJ}\\
-\bottomrule
-\end{tabular}
-\end{table}
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q1_post_layout_registered_simd_timing_measurements.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q1_pre_layout_simd_mode_switch_waveform.png}\caption{Mode switching and registered output timing. The extracted output register gives 144.7 ps to the falling sum bit and 76.7 ps to rising carry.}\end{figure}
+\subsection{Delay and power comparison (Q3--Q4)}
+\begin{table}[H]\centering\caption{Loaded adder measurements.}\begin{tabular}{lcc}\toprule
+Measurement & Pre-layout & Post-layout\\\midrule
+Direct, rising carry to falling $s_7$ (ps) & 938.2 & 1256.9\\
+Mode 0, same transition (ps) & 1004.3 & 1339.2\\
+Delay penalty (ps) & 66.2 & 82.3\\
+Delay penalty (percent) & 7.05 & 6.55\\
+Dual lower lane, measured maximum (ps) & 464.5 & 583.0\\
+Dual upper lane, measured maximum (ps) & 675.1 & 798.8\\
+Direct power (mW) & 0.812 & 0.942\\
+Mode 0 power (mW) & 0.825 & 0.960\\
+Mode 1 power (mW) & 0.381 & 0.433\\
+Mode 0 power penalty (percent) & 1.68 & 1.90\\
+Direct EDP (pJ ns) & 0.715 & 1.489\\
+Mode 0 EDP (pJ ns) & 0.833 & 1.722\\
+\bottomrule\end{tabular}\end{table}
+Each sum drives a $20\lambda/10\lambda$ inverter. Across the tested outputs and both edge directions, the extracted direct and mode 0 delays reach 1444.4 and 1518.8 ps. In mode 1 the upper lane sets the maximum of 798.8 ps. Blocking the lower carry removes the path across both lanes.
 
-The post-layout power is almost the same even though the clock is about 20\%
-slower. The extracted wiring capacitance is charged and discharged in every
-cycle, so the energy per cycle is larger. A large part of the power comes from
-the 14 TSPC flip-flops, whose internal nodes switch with the clock every
-cycle.
+For Q3 in dual mode, toggling the lower carry tests $s_3$ and toggling $B_4$ separately tests the upper lane. For Q4(a), $A=\mathrm{FF}_{16}$ and $B=0$. Raising the input carry makes $s_7$ fall. The gate adds $1339.2-1256.9=82.3$ ps on this specific transition. For Q4(b), all designs receive the same input activity over ten cycles at 674.58 MHz, the working clock selected from Part I. The extracted run checks five vectors held for two clocks each. Mode 0 consumes 17.9 $\mu$W more than the direct adder. In mode 1 the upper lane stays fixed for this stimulus. For Q4(c), multiplying each power by the square of its Q4(a) delay gives a 15.7\% increase in extracted EDP.
 
-% =====================================================================
-\section{Summary}
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q4a_pre_layout_baseline_delay_waveform.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q4a_pre_layout_simd_mode0_delay_waveform.png}\caption{Wide-mode and baseline carry propagation.}\end{figure}
 
-\begin{table}[H]
-\centering
-\caption{Final results of Part I.}
-\label{tab:final}
-\begin{tabular}{lcc}
-\toprule
-Parameter & Pre-layout & Post-layout\\
-\midrule
-$t_{cq}$ / $t_{setup}$ / $t_{hold}$ & 145.7 / 76.4 / 48.7 ps & 153.0 / 80.4 / 50.2 ps\\
-$t_{pd,max}$ (A=1111, B=0000, $c_0$ toggling) & 543.8 ps & 701.3 ps\\
-$f_{max}$ (formula of Q10) & 1.495 GHz & 1.202 GHz\\
-$P_{avg}$ at $f_{max}$ & 5.061 mW & 5.164 mW\\
-PDP & 2.752 pJ & 3.622 pJ\\
-Layout area (complete circuit) & \multicolumn{2}{c}{$201.78\times170.91\um = 34486\ \mu\text{m}^2$}\\
-\bottomrule
-\end{tabular}
-\end{table}
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q3_pre_layout_simd_mode1_delay_measurements.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q4a_pre_layout_baseline_delay_measurements.png}\caption{Pre-layout delay measurements.}\end{figure}
 
-A 4-bit carry look-ahead adder with input and output TSPC flip-flops was
-designed, simulated, laid out and verified after extraction. The adder adds
-correctly for every tested input, before and after layout. Layout parasitics
-increase the critical delay by about 29\% and lower the maximum clock
-frequency by about 20\%. This shows why post-layout simulation is needed
-before deciding the clock frequency.
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q4a_pre_layout_simd_mode0_delay_measurements.png}\caption{Pre-layout delay measurements.}\end{figure}
 
-% =====================================================================
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q3_Q4a_post_layout_delay_and_penalty_measurements.png}\caption{Post-layout delays and carry-gate penalty.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q4b_pre_layout_baseline_power_measurements.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q4b_pre_layout_simd_power_measurements.png}\caption{Pre-layout power measurements.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q4b_Q4c_post_layout_power_check_and_edp.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part2_SIMD/Results/ngspice/p2_Q4b_post_layout_power_and_penalty_measurements.png}\caption{Post-layout power, sampled sums and energy-delay product.}\end{figure}
+\clearpage\section{Part III: Verilog and FPGA Implementation}
+\subsection{Functional verification (Q1)}
+The 4-bit description forms the propagate and generate signals, expands each carry and combines it with the corresponding propagate bit to form the sum. The 8-bit design connects two such blocks through the mode-controlled carry. The 4-bit test compares the five output bits against $A+B+c_{in}$ for all $16\times16\times2=512$ inputs. The SIMD test covers $256\times256\times2\times2=262144$ cases. In wide mode it checks the full sum and the lower carry. In split mode it checks each nibble and its carry separately. Both simulations finished with zero mismatches.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/01_CLA_Exhaustive.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/02_CLA_Zoomed.png}\caption{4-bit exhaustive simulation and enlarged waveform.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/03_CLA_Carry_Propagation.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/04_CLA_Console_Result.png}\caption{4-bit carry propagation and console result.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/06_SIMD_Exhaustive.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/07_SIMD_Mode0.png}\caption{SIMD exhaustive simulation and wide-mode waveform.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/08_SIMD_Mode1.png}\caption{Dual mode blocks the carry into bit 4.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/SIMD8_Console_Propagation.png}\caption{SIMD simulation console result.}\end{figure}
+\subsection{Synthesis and hardware validation (Q2)}
+The FPGA implementations register the inputs and outputs on rising clock edges. A switch setting sampled at one edge appears on the output LEDs after the next edge. The lower carry LED shows the carry generated by the lower nibble in either mode.
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/11_CLA_Synthesized_Schematic.png}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/Vivado Images/SIMD8_Synthesized_Schematic.png}\caption{Synthesized 4-bit and SIMD circuits.}\end{figure}
+
+\begin{table}[H]\centering\caption{FPGA test vectors. Operands and sums are hexadecimal.}\begin{tabular}{lccccccc}\toprule
+Design & A & B & Carry in & Mode & Sum & Lower carry & Carry out\\\midrule
+CLA & 5 & 3 & 0 & -- & 8 & -- & 0\\
+CLA & 9 & 6 & 0 & -- & F & -- & 0\\
+CLA & F & 1 & 0 & -- & 0 & -- & 1\\
+CLA & F & F & 1 & -- & F & -- & 1\\
+SIMD & 0F & 01 & 0 & 0 & 10 & 1 & 0\\
+SIMD & 0F & 01 & 0 & 1 & 00 & 1 & 0\\
+SIMD & FF & 01 & 0 & 0 & 00 & 1 & 1\\
+SIMD & FF & 01 & 0 & 1 & F0 & 1 & 0\\
+SIMD & 7A & 36 & 0 & 0 & B0 & 1 & 0\\
+SIMD & 7A & 36 & 0 & 1 & A0 & 1 & 0\\
+SIMD & A3 & 62 & 0 & 0/1 & 05 & 0 & 1\\
+\bottomrule\end{tabular}\end{table}
+For FF + 01, changing the mode leaves the lower carry high. In wide mode it increments the upper F and produces a final carry. In split mode the upper F remains unchanged. For A3 + 62 the lower nibble produces no carry, so both modes give the same result.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/15+1.jpeg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/15+15 , cin = 1.jpeg}\caption{15+1. 15+15 , cin = 1. Board inputs are in decimal.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/5+3.jpeg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/9+6.jpeg}\caption{5+3. 9+6. Board inputs are in decimal.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/122+54,simd=0.jpeg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/122+54,simd=1.jpeg}\caption{122+54,simd=0. 122+54,simd=1. Board inputs are in decimal.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/15+1,simd=0.jpeg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/15+1,simd=1.jpeg}\caption{15+1,simd=0. 15+1,simd=1. Board inputs are in decimal.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/163+98 , simd=0 and simd=1.jpeg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/255+1,simd=0.jpeg}\caption{163+98 , simd=0 and simd=1. 255+1,simd=0. Board inputs are in decimal.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.96\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/fpga boards images/255+1,simd=1.jpeg}\caption{255+1,simd=1. Board inputs are in decimal.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_1_board.jpg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_1_wave.jpg}\caption{SIMD hardware capture 1. The two channels switch in opposite directions and the scope reads 180 degrees.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_2_board.jpg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_2_wave.jpg}\caption{SIMD hardware capture 2. The two channels switch together at about 1.53 kHz.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_3_board.jpg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_3_wave.jpg}\caption{SIMD hardware capture 3. Channel 1 stays high while channel 2 toggles.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_4_board.jpg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_4_wave.jpg}\caption{SIMD hardware capture 4. Channel 2 rises while channel 1 stays near its low level.}\end{figure}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_5_board.jpg}\hfill
+\includegraphics[width=0.47\linewidth,height=.34\textheight,keepaspectratio]{Part3_FPGA/dso fpga images/part2_5_wave.jpg}\caption{SIMD hardware capture 5. The two channels switch together with about 50 percent duty cycle.}\end{figure}
 \begin{thebibliography}{9}
 \bibitem{yuan} \textbf{Sricharan Notes}
 \bibitem{weste} N. H. E. Weste and D. M. Harris, \emph{CMOS VLSI Design: A Circuits and Systems Perspective}, 4th ed., Pearson.
